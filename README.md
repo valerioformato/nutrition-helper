@@ -26,7 +26,7 @@ Nutrition Helper allows you to:
 ## 📚 Documentation
 
 - **[DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md)**: Complete architecture, data models, and phased development roadmap
-- **[.github/copilot-instructions.md](./.github/copilot-instructions.md)**: AI assistant context and coding standards
+- **[AGENTS.md](./AGENTS.md)**: AI assistant context and coding standards
 
 ## 🚀 Current Status
 
