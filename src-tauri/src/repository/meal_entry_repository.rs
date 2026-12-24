@@ -608,6 +608,55 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_weekly_usage_view_iso_year_boundary() {
+        let (pool, _temp_dir) = setup_test_db().await;
+        let option_id = create_test_option(&pool).await;
+
+        // Dates around the 2026→2027 year boundary. Under ISO-8601:
+        // 2027-01-01 (Fri) and 2027-01-03 (Sun) belong to week 2026-W53,
+        // while 2027-01-04 (Mon) starts week 2027-W01.
+        let boundary_dates = [
+            NaiveDate::from_ymd_opt(2027, 1, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2027, 1, 3).unwrap(),
+            NaiveDate::from_ymd_opt(2027, 1, 4).unwrap(),
+        ];
+
+        for date in boundary_dates {
+            let entry = CreateMealEntry {
+                meal_option_id: option_id,
+                date,
+                slot_type: SlotType::Breakfast,
+                location: LocationType::Home,
+                servings: None,
+                notes: None,
+                completed: Some(true),
+            };
+            MealEntryRepository::create(&pool, entry).await.unwrap();
+        }
+
+        // The two dates of ISO week 2026-W53 must be counted together...
+        let usage_53 = MealEntryRepository::get_weekly_usage(&pool, option_id, "2026-53")
+            .await
+            .unwrap();
+        assert!(usage_53.is_some());
+        assert_eq!(usage_53.unwrap().usage_count, 2);
+
+        // ...and the following Monday must land in 2027-W01, not the old week.
+        let usage_01 = MealEntryRepository::get_weekly_usage(&pool, option_id, "2027-01")
+            .await
+            .unwrap();
+        assert!(usage_01.is_some());
+        assert_eq!(usage_01.unwrap().usage_count, 1);
+
+        // Sanity: nothing may be filed under a bogus week like "2027-00"
+        // (what %W-with-year-prefix would produce for 2027-01-01..03).
+        let usage_bogus = MealEntryRepository::get_weekly_usage(&pool, option_id, "2027-00")
+            .await
+            .unwrap();
+        assert!(usage_bogus.is_none());
+    }
+
+    #[tokio::test]
     async fn test_update_entry() {
         let (pool, _temp_dir) = setup_test_db().await;
         let option_id = create_test_option(&pool).await;
