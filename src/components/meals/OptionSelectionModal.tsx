@@ -9,29 +9,7 @@ import {
     SlotType
 } from "../../lib/types";
 import { Modal } from "../common/Modal";
-
-// Helper function to get current week string (YYYY-WW format)
-// Must match SQLite's migration: shifts date back 1 day then applies %W
-// This makes Monday the first day of the week (Mon-Sun weeks)
-function getCurrentWeek(): string {
-  const now = new Date();
-  
-  // Shift back 1 day to convert Mon-Sun weeks to SQLite's Sun-Sat %W format
-  const shiftedDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const year = shiftedDate.getFullYear();
-  
-  // Get January 1st of the shifted year
-  const jan1 = new Date(year, 0, 1);
-  
-  // Calculate days since January 1st
-  const dayOfYear = Math.floor((shiftedDate.getTime() - jan1.getTime()) / (24 * 60 * 60 * 1000));
-  
-  // SQLite %W algorithm: (day_of_year + day_of_week_of_jan1) / 7
-  const jan1Day = jan1.getDay();
-  const weekNumber = Math.floor((dayOfYear + jan1Day) / 7);
-  
-  return `${year}-${weekNumber.toString().padStart(2, '0')}`;
-}
+import { getCurrentWeek } from "../../lib/utils";
 
 interface OptionSelectionModalProps {
   isOpen: boolean;
