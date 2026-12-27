@@ -201,4 +201,125 @@ mod tests {
             _ => panic!("Expected BusinessValidationError"),
         }
     }
+
+    // --- From<sqlx::Error> database-error classification ---
+    //
+    // Mock sqlx DatabaseError so the code-based and message-based constraint
+    // detection in `From<sqlx::Error>` can be tested without provoking real
+    // constraint violations against a live database.
+
+    #[derive(Debug)]
+    struct MockDbError {
+        code: Option<String>,
+        message: String,
+    }
+
+    impl std::fmt::Display for MockDbError {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{}", self.message)
+        }
+    }
+
+    impl std::error::Error for MockDbError {}
+
+    impl sqlx::error::DatabaseError for MockDbError {
+        fn message(&self) -> &str {
+            &self.message
+        }
+
+        fn code(&self) -> Option<std::borrow::Cow<'_, str>> {
+            self.code.as_deref().map(std::borrow::Cow::Borrowed)
+        }
+
+        fn as_error(&self) -> &(dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+
+        fn as_error_mut(&mut self) -> &mut (dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+
+        fn into_error(self: Box<Self>) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+            self
+        }
+
+        fn kind(&self) -> sqlx::error::ErrorKind {
+            sqlx::error::ErrorKind::Other
+        }
+    }
+
+    fn sqlx_database_error(code: Option<&str>, message: &str) -> sqlx::Error {
+        sqlx::Error::Database(Box::new(MockDbError {
+            code: code.map(|c| c.to_string()),
+            message: message.to_string(),
+        }))
+    }
+
+    #[test]
+    fn test_sqlx_database_error_code_based_conversion() {
+        // UNIQUE constraint error codes → Conflict
+        for code in ["1555", "2067"] {
+            let err: ApiError = sqlx_database_error(Some(code), "some constraint").into();
+            match err {
+                ApiError::Conflict(msg) => {
+                    assert!(msg.contains("Resource already exists"));
+                    assert!(msg.contains("some constraint"));
+                }
+                _ => panic!("Expected Conflict for code {code}"),
+            }
+        }
+
+        // FOREIGN KEY constraint error codes → ForeignKeyViolation
+        for code in ["787", "1811"] {
+            let err: ApiError = sqlx_database_error(Some(code), "some constraint").into();
+            match err {
+                ApiError::ForeignKeyViolation(msg) => {
+                    assert!(msg.contains("Referenced resource not found"));
+                }
+                _ => panic!("Expected ForeignKeyViolation for code {code}"),
+            }
+        }
+
+        // Unrecognized codes fall through to the generic database error path
+        let err: ApiError = sqlx_database_error(Some("42000"), "syntax error").into();
+        match err {
+            ApiError::DatabaseError(msg) => assert_eq!(msg, "syntax error"),
+            _ => panic!("Expected DatabaseError for unrecognized code"),
+        }
+    }
+
+    #[test]
+    fn test_sqlx_database_error_message_based_conversion() {
+        // Without a usable error code, classification falls back to message text
+        let err: ApiError =
+            sqlx_database_error(None, "UNIQUE constraint failed: meal_slots.name").into();
+        match err {
+            ApiError::Conflict(msg) => assert!(msg.contains("Resource already exists")),
+            _ => panic!("Expected Conflict for UNIQUE constraint message"),
+        }
+
+        let err: ApiError = sqlx_database_error(None, "FOREIGN KEY constraint failed").into();
+        match err {
+            ApiError::ForeignKeyViolation(msg) => {
+                assert!(msg.contains("Referenced resource not found"))
+            }
+            _ => panic!("Expected ForeignKeyViolation for FK constraint message"),
+        }
+
+        let err: ApiError = sqlx_database_error(None, "no such table: meals").into();
+        match err {
+            ApiError::DatabaseError(msg) => assert_eq!(msg, "no such table: meals"),
+            _ => panic!("Expected DatabaseError for unrecognized message"),
+        }
+    }
+
+    #[test]
+    fn test_sqlx_non_database_error_conversion() {
+        // Non-database sqlx errors map to the generic DatabaseError variant
+        let err: ApiError = sqlx::Error::Protocol("invalid message".to_string()).into();
+        match err {
+            ApiError::DatabaseError(msg) => assert!(msg.contains("invalid message")),
+            _ => panic!("Expected DatabaseError"),
+        }
+    }
 }
