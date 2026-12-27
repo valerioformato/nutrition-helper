@@ -1,11 +1,9 @@
 # Dependencies
 node_modules/
-package-lock.json
 yarn.lock
 
 # Tauri
 src-tauri/target/
-src-tauri/Cargo.lock
 src-tauri/gen/
 
 # Build outputs
