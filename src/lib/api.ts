@@ -540,13 +540,13 @@ export async function createEntry(entry: CreateMealEntry): Promise<MealEntry> {
 }
 
 /**
- * Update an existing meal entry
+ * Update an existing meal entry (partial update — only provided fields change)
  */
 export async function updateEntry(
   id: number,
-  entry: UpdateMealEntry
+  updates: UpdateMealEntry
 ): Promise<MealEntry> {
-  const result = await invoke<MealEntry>("update_entry", { id, entry });
+  const result = await invoke<MealEntry>("update_entry", { id, updates });
   if (isApiError(result)) {
     throw new Error(result.message);
   }
