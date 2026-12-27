@@ -14,7 +14,12 @@ use tauri::State;
 /// Get a meal entry by ID
 #[tauri::command]
 pub async fn get_entry_by_id(id: i64, pool: State<'_, SqlitePool>) -> ApiResult<Option<MealEntry>> {
-    MealEntryRepository::get_by_id(pool.inner(), id)
+    get_entry_by_id_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `get_entry_by_id` (for the web harness and tests).
+pub async fn get_entry_by_id_inner(pool: &SqlitePool, id: i64) -> ApiResult<Option<MealEntry>> {
+    MealEntryRepository::get_by_id(pool, id)
         .await
         .map_err(Into::into)
 }
@@ -25,11 +30,19 @@ pub async fn get_entries_by_date(
     date: String, // Format: "YYYY-MM-DD"
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealEntry>> {
+    get_entries_by_date_inner(pool.inner(), date).await
+}
+
+/// Non-Tauri version of `get_entries_by_date` (for the web harness and tests).
+pub async fn get_entries_by_date_inner(
+    pool: &SqlitePool,
+    date: String,
+) -> ApiResult<Vec<MealEntry>> {
     let date = NaiveDate::parse_from_str(&date, "%Y-%m-%d").map_err(|e| {
         crate::error::ApiError::ValidationError(format!("Invalid date format: {}", e))
     })?;
 
-    MealEntryRepository::get_by_date(pool.inner(), date)
+    MealEntryRepository::get_by_date(pool, date)
         .await
         .map_err(Into::into)
 }
@@ -41,13 +54,22 @@ pub async fn get_entries_by_date_range(
     end_date: String,   // Format: "YYYY-MM-DD"
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealEntry>> {
+    get_entries_by_date_range_inner(pool.inner(), start_date, end_date).await
+}
+
+/// Non-Tauri version of `get_entries_by_date_range` (for the web harness and tests).
+pub async fn get_entries_by_date_range_inner(
+    pool: &SqlitePool,
+    start_date: String,
+    end_date: String,
+) -> ApiResult<Vec<MealEntry>> {
     let start = NaiveDate::parse_from_str(&start_date, "%Y-%m-%d").map_err(|e| {
         crate::error::ApiError::ValidationError(format!("Invalid start date: {}", e))
     })?;
     let end = NaiveDate::parse_from_str(&end_date, "%Y-%m-%d")
         .map_err(|e| crate::error::ApiError::ValidationError(format!("Invalid end date: {}", e)))?;
 
-    MealEntryRepository::get_by_date_range(pool.inner(), start, end)
+    MealEntryRepository::get_by_date_range(pool, start, end)
         .await
         .map_err(Into::into)
 }
@@ -59,11 +81,20 @@ pub async fn get_entry_by_date_and_slot(
     slot: SlotType,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealEntry>> {
+    get_entry_by_date_and_slot_inner(pool.inner(), date, slot).await
+}
+
+/// Non-Tauri version of `get_entry_by_date_and_slot` (for the web harness and tests).
+pub async fn get_entry_by_date_and_slot_inner(
+    pool: &SqlitePool,
+    date: String,
+    slot: SlotType,
+) -> ApiResult<Vec<MealEntry>> {
     let date = NaiveDate::parse_from_str(&date, "%Y-%m-%d").map_err(|e| {
         crate::error::ApiError::ValidationError(format!("Invalid date format: {}", e))
     })?;
 
-    MealEntryRepository::get_by_date_and_slot(pool.inner(), date, slot)
+    MealEntryRepository::get_by_date_and_slot(pool, date, slot)
         .await
         .map_err(Into::into)
 }
@@ -74,7 +105,15 @@ pub async fn get_entries_by_completed(
     completed: bool,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealEntry>> {
-    MealEntryRepository::get_by_completed(pool.inner(), completed)
+    get_entries_by_completed_inner(pool.inner(), completed).await
+}
+
+/// Non-Tauri version of `get_entries_by_completed` (for the web harness and tests).
+pub async fn get_entries_by_completed_inner(
+    pool: &SqlitePool,
+    completed: bool,
+) -> ApiResult<Vec<MealEntry>> {
+    MealEntryRepository::get_by_completed(pool, completed)
         .await
         .map_err(Into::into)
 }
@@ -85,7 +124,15 @@ pub async fn get_entries_by_meal_option(
     meal_option_id: i64,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealEntry>> {
-    MealEntryRepository::get_by_meal_option(pool.inner(), meal_option_id)
+    get_entries_by_meal_option_inner(pool.inner(), meal_option_id).await
+}
+
+/// Non-Tauri version of `get_entries_by_meal_option` (for the web harness and tests).
+pub async fn get_entries_by_meal_option_inner(
+    pool: &SqlitePool,
+    meal_option_id: i64,
+) -> ApiResult<Vec<MealEntry>> {
+    MealEntryRepository::get_by_meal_option(pool, meal_option_id)
         .await
         .map_err(Into::into)
 }
@@ -97,7 +144,12 @@ pub async fn get_recent_entries(
     limit: i32,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealEntry>> {
-    MealEntryRepository::get_recent_entries(pool.inner(), limit)
+    get_recent_entries_inner(pool.inner(), limit).await
+}
+
+/// Non-Tauri version of `get_recent_entries` (for the web harness and tests).
+pub async fn get_recent_entries_inner(pool: &SqlitePool, limit: i32) -> ApiResult<Vec<MealEntry>> {
+    MealEntryRepository::get_recent_entries(pool, limit)
         .await
         .map_err(Into::into)
 }
@@ -109,7 +161,16 @@ pub async fn get_weekly_usage(
     week: String, // Format: "YYYY-WW" - ISO week format
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Option<WeeklyUsage>> {
-    MealEntryRepository::get_weekly_usage(pool.inner(), meal_option_id, &week)
+    get_weekly_usage_inner(pool.inner(), meal_option_id, week).await
+}
+
+/// Non-Tauri version of `get_weekly_usage` (for the web harness and tests).
+pub async fn get_weekly_usage_inner(
+    pool: &SqlitePool,
+    meal_option_id: i64,
+    week: String,
+) -> ApiResult<Option<WeeklyUsage>> {
+    MealEntryRepository::get_weekly_usage(pool, meal_option_id, &week)
         .await
         .map_err(Into::into)
 }
@@ -121,7 +182,16 @@ pub async fn get_weekly_tag_usage(
     week: String, // Format: "YYYY-WW" - ISO week format
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Option<WeeklyTagUsage>> {
-    MealEntryRepository::get_weekly_tag_usage(pool.inner(), tag_id, &week)
+    get_weekly_tag_usage_inner(pool.inner(), tag_id, week).await
+}
+
+/// Non-Tauri version of `get_weekly_tag_usage` (for the web harness and tests).
+pub async fn get_weekly_tag_usage_inner(
+    pool: &SqlitePool,
+    tag_id: i64,
+    week: String,
+) -> ApiResult<Option<WeeklyTagUsage>> {
+    MealEntryRepository::get_weekly_tag_usage(pool, tag_id, &week)
         .await
         .map_err(Into::into)
 }
@@ -136,9 +206,17 @@ pub async fn create_entry(
     entry: CreateMealEntry,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<(MealEntry, Vec<ValidationWarning>)> {
+    create_entry_inner(pool.inner(), entry).await
+}
+
+/// Non-Tauri version of `create_entry` (for the web harness and tests).
+pub async fn create_entry_inner(
+    pool: &SqlitePool,
+    entry: CreateMealEntry,
+) -> ApiResult<(MealEntry, Vec<ValidationWarning>)> {
     // Validate the entry before creation
     let warnings = ValidationService::validate_meal_entry(
-        pool.inner(),
+        pool,
         entry.meal_option_id,
         entry.slot_type,
         entry.date,
@@ -146,7 +224,7 @@ pub async fn create_entry(
     .await?;
 
     // If validation passed, create the entry
-    let created_entry = MealEntryRepository::create(pool.inner(), entry).await?;
+    let created_entry = MealEntryRepository::create(pool, entry).await?;
 
     Ok((created_entry, warnings))
 }
@@ -158,7 +236,16 @@ pub async fn update_entry(
     updates: UpdateMealEntry,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<MealEntry> {
-    MealEntryRepository::update(pool.inner(), id, updates)
+    update_entry_inner(pool.inner(), id, updates).await
+}
+
+/// Non-Tauri version of `update_entry` (for the web harness and tests).
+pub async fn update_entry_inner(
+    pool: &SqlitePool,
+    id: i64,
+    updates: UpdateMealEntry,
+) -> ApiResult<MealEntry> {
+    MealEntryRepository::update(pool, id, updates)
         .await
         .map_err(Into::into)
 }
@@ -166,7 +253,12 @@ pub async fn update_entry(
 /// Delete a meal entry
 #[tauri::command]
 pub async fn delete_entry(id: i64, pool: State<'_, SqlitePool>) -> ApiResult<()> {
-    MealEntryRepository::delete(pool.inner(), id)
+    delete_entry_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `delete_entry` (for the web harness and tests).
+pub async fn delete_entry_inner(pool: &SqlitePool, id: i64) -> ApiResult<()> {
+    MealEntryRepository::delete(pool, id)
         .await
         .map_err(Into::into)
 }
@@ -181,11 +273,21 @@ pub async fn validate_entry(
     date: String, // Format: "YYYY-MM-DD"
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<ValidationWarning>> {
+    validate_entry_inner(pool.inner(), meal_option_id, slot, date).await
+}
+
+/// Non-Tauri version of `validate_entry` (for the web harness and tests).
+pub async fn validate_entry_inner(
+    pool: &SqlitePool,
+    meal_option_id: i64,
+    slot: SlotType,
+    date: String,
+) -> ApiResult<Vec<ValidationWarning>> {
     let date = NaiveDate::parse_from_str(&date, "%Y-%m-%d").map_err(|e| {
         crate::error::ApiError::ValidationError(format!("Invalid date format: {}", e))
     })?;
 
-    ValidationService::validate_meal_entry(pool.inner(), meal_option_id, slot, date)
+    ValidationService::validate_meal_entry(pool, meal_option_id, slot, date)
         .await
         .map_err(Into::into)
 }

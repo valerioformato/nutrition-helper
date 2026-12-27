@@ -10,23 +10,34 @@ use tauri::State;
 /// Get all tags
 #[tauri::command]
 pub async fn get_all_tags(pool: State<'_, SqlitePool>) -> ApiResult<Vec<Tag>> {
-    TagRepository::get_all(pool.inner())
-        .await
-        .map_err(Into::into)
+    get_all_tags_inner(pool.inner()).await
+}
+
+/// Non-Tauri version of `get_all_tags` (for the web harness and tests).
+pub async fn get_all_tags_inner(pool: &SqlitePool) -> ApiResult<Vec<Tag>> {
+    TagRepository::get_all(pool).await.map_err(Into::into)
 }
 
 /// Get a tag by ID
 #[tauri::command]
 pub async fn get_tag_by_id(id: i64, pool: State<'_, SqlitePool>) -> ApiResult<Option<Tag>> {
-    TagRepository::get_by_id(pool.inner(), id)
-        .await
-        .map_err(Into::into)
+    get_tag_by_id_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `get_tag_by_id` (for the web harness and tests).
+pub async fn get_tag_by_id_inner(pool: &SqlitePool, id: i64) -> ApiResult<Option<Tag>> {
+    TagRepository::get_by_id(pool, id).await.map_err(Into::into)
 }
 
 /// Get a tag by name
 #[tauri::command]
 pub async fn get_tag_by_name(name: String, pool: State<'_, SqlitePool>) -> ApiResult<Option<Tag>> {
-    TagRepository::get_by_name(pool.inner(), &name)
+    get_tag_by_name_inner(pool.inner(), name).await
+}
+
+/// Non-Tauri version of `get_tag_by_name` (for the web harness and tests).
+pub async fn get_tag_by_name_inner(pool: &SqlitePool, name: String) -> ApiResult<Option<Tag>> {
+    TagRepository::get_by_name(pool, &name)
         .await
         .map_err(Into::into)
 }
@@ -37,7 +48,15 @@ pub async fn get_tags_by_category(
     category: TagCategory,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<Tag>> {
-    TagRepository::get_by_category(pool.inner(), category)
+    get_tags_by_category_inner(pool.inner(), category).await
+}
+
+/// Non-Tauri version of `get_tags_by_category` (for the web harness and tests).
+pub async fn get_tags_by_category_inner(
+    pool: &SqlitePool,
+    category: TagCategory,
+) -> ApiResult<Vec<Tag>> {
+    TagRepository::get_by_category(pool, category)
         .await
         .map_err(Into::into)
 }
@@ -45,7 +64,12 @@ pub async fn get_tags_by_category(
 /// Get child tags of a parent tag
 #[tauri::command]
 pub async fn get_tag_children(parent_id: i64, pool: State<'_, SqlitePool>) -> ApiResult<Vec<Tag>> {
-    TagRepository::get_children(pool.inner(), parent_id)
+    get_tag_children_inner(pool.inner(), parent_id).await
+}
+
+/// Non-Tauri version of `get_tag_children` (for the web harness and tests).
+pub async fn get_tag_children_inner(pool: &SqlitePool, parent_id: i64) -> ApiResult<Vec<Tag>> {
+    TagRepository::get_children(pool, parent_id)
         .await
         .map_err(Into::into)
 }
@@ -53,9 +77,12 @@ pub async fn get_tag_children(parent_id: i64, pool: State<'_, SqlitePool>) -> Ap
 /// Create a new tag
 #[tauri::command]
 pub async fn create_tag(tag: CreateTag, pool: State<'_, SqlitePool>) -> ApiResult<Tag> {
-    TagRepository::create(pool.inner(), tag)
-        .await
-        .map_err(Into::into)
+    create_tag_inner(pool.inner(), tag).await
+}
+
+/// Non-Tauri version of `create_tag` (for the web harness and tests).
+pub async fn create_tag_inner(pool: &SqlitePool, tag: CreateTag) -> ApiResult<Tag> {
+    TagRepository::create(pool, tag).await.map_err(Into::into)
 }
 
 /// Update an existing tag
@@ -65,7 +92,12 @@ pub async fn update_tag(
     updates: UpdateTag,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Tag> {
-    TagRepository::update(pool.inner(), id, updates)
+    update_tag_inner(pool.inner(), id, updates).await
+}
+
+/// Non-Tauri version of `update_tag` (for the web harness and tests).
+pub async fn update_tag_inner(pool: &SqlitePool, id: i64, updates: UpdateTag) -> ApiResult<Tag> {
+    TagRepository::update(pool, id, updates)
         .await
         .map_err(Into::into)
 }
@@ -73,9 +105,12 @@ pub async fn update_tag(
 /// Delete a tag
 #[tauri::command]
 pub async fn delete_tag(id: i64, pool: State<'_, SqlitePool>) -> ApiResult<bool> {
-    TagRepository::delete(pool.inner(), id)
-        .await
-        .map_err(Into::into)
+    delete_tag_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `delete_tag` (for the web harness and tests).
+pub async fn delete_tag_inner(pool: &SqlitePool, id: i64) -> ApiResult<bool> {
+    TagRepository::delete(pool, id).await.map_err(Into::into)
 }
 
 #[cfg(test)]
