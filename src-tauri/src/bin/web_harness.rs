@@ -243,56 +243,164 @@ macro_rules! call {
 /// Route a command name to the same plain function the Tauri wrapper calls.
 async fn dispatch(pool: &SqlitePool, cmd: &str, body: Value) -> Value {
     match cmd {
-        "get_entry_by_id" => call!(body, GetEntryByIdArgs, |a: GetEntryByIdArgs| get_entry_by_id_inner(pool, a.id)),
-        "get_entries_by_date" => call!(body, GetEntriesByDateArgs, |a: GetEntriesByDateArgs| get_entries_by_date_inner(pool, a.date)),
-        "get_entries_by_date_range" => call!(body, GetEntriesByDateRangeArgs, |a: GetEntriesByDateRangeArgs| get_entries_by_date_range_inner(pool, a.start_date, a.end_date)),
-        "get_entry_by_date_and_slot" => call!(body, GetEntryByDateAndSlotArgs, |a: GetEntryByDateAndSlotArgs| get_entry_by_date_and_slot_inner(pool, a.date, a.slot)),
-        "get_entries_by_completed" => call!(body, GetEntriesByCompletedArgs, |a: GetEntriesByCompletedArgs| get_entries_by_completed_inner(pool, a.completed)),
-        "get_entries_by_meal_option" => call!(body, GetEntriesByMealOptionArgs, |a: GetEntriesByMealOptionArgs| get_entries_by_meal_option_inner(pool, a.meal_option_id)),
-        "get_recent_entries" => call!(body, GetRecentEntriesArgs, |a: GetRecentEntriesArgs| get_recent_entries_inner(pool, a.limit)),
-        "get_weekly_usage" => call!(body, GetWeeklyUsageArgs, |a: GetWeeklyUsageArgs| get_weekly_usage_inner(pool, a.meal_option_id, a.week)),
-        "get_weekly_tag_usage" => call!(body, GetWeeklyTagUsageArgs, |a: GetWeeklyTagUsageArgs| get_weekly_tag_usage_inner(pool, a.tag_id, a.week)),
-        "create_entry" => call!(body, CreateEntryArgs, |a: CreateEntryArgs| create_entry_inner(pool, a.entry)),
-        "update_entry" => call!(body, UpdateEntryArgs, |a: UpdateEntryArgs| update_entry_inner(pool, a.id, a.updates)),
-        "delete_entry" => call!(body, DeleteEntryArgs, |a: DeleteEntryArgs| delete_entry_inner(pool, a.id)),
-        "validate_entry" => call!(body, ValidateEntryArgs, |a: ValidateEntryArgs| validate_entry_inner(pool, a.meal_option_id, a.slot, a.date)),
+        "get_entry_by_id" => call!(body, GetEntryByIdArgs, |a: GetEntryByIdArgs| {
+            get_entry_by_id_inner(pool, a.id)
+        }),
+        "get_entries_by_date" => call!(body, GetEntriesByDateArgs, |a: GetEntriesByDateArgs| {
+            get_entries_by_date_inner(pool, a.date)
+        }),
+        "get_entries_by_date_range" => call!(
+            body,
+            GetEntriesByDateRangeArgs,
+            |a: GetEntriesByDateRangeArgs| get_entries_by_date_range_inner(
+                pool,
+                a.start_date,
+                a.end_date
+            )
+        ),
+        "get_entry_by_date_and_slot" => call!(
+            body,
+            GetEntryByDateAndSlotArgs,
+            |a: GetEntryByDateAndSlotArgs| get_entry_by_date_and_slot_inner(pool, a.date, a.slot)
+        ),
+        "get_entries_by_completed" => call!(
+            body,
+            GetEntriesByCompletedArgs,
+            |a: GetEntriesByCompletedArgs| get_entries_by_completed_inner(pool, a.completed)
+        ),
+        "get_entries_by_meal_option" => call!(
+            body,
+            GetEntriesByMealOptionArgs,
+            |a: GetEntriesByMealOptionArgs| get_entries_by_meal_option_inner(
+                pool,
+                a.meal_option_id
+            )
+        ),
+        "get_recent_entries" => call!(body, GetRecentEntriesArgs, |a: GetRecentEntriesArgs| {
+            get_recent_entries_inner(pool, a.limit)
+        }),
+        "get_weekly_usage" => call!(body, GetWeeklyUsageArgs, |a: GetWeeklyUsageArgs| {
+            get_weekly_usage_inner(pool, a.meal_option_id, a.week)
+        }),
+        "get_weekly_tag_usage" => call!(body, GetWeeklyTagUsageArgs, |a: GetWeeklyTagUsageArgs| {
+            get_weekly_tag_usage_inner(pool, a.tag_id, a.week)
+        }),
+        "create_entry" => call!(body, CreateEntryArgs, |a: CreateEntryArgs| {
+            create_entry_inner(pool, a.entry)
+        }),
+        "update_entry" => call!(body, UpdateEntryArgs, |a: UpdateEntryArgs| {
+            update_entry_inner(pool, a.id, a.updates)
+        }),
+        "delete_entry" => call!(body, DeleteEntryArgs, |a: DeleteEntryArgs| {
+            delete_entry_inner(pool, a.id)
+        }),
+        "validate_entry" => call!(body, ValidateEntryArgs, |a: ValidateEntryArgs| {
+            validate_entry_inner(pool, a.meal_option_id, a.slot, a.date)
+        }),
         "get_all_options" => match get_all_options_inner(pool).await {
             Ok(v) => serde_json::to_value(v).unwrap(),
             Err(e) => serde_json::to_value(e).unwrap(),
         },
-        "get_option_by_id" => call!(body, GetOptionByIdArgs, |a: GetOptionByIdArgs| get_option_by_id_inner(pool, a.id)),
-        "get_option_with_tags" => call!(body, GetOptionWithTagsArgs, |a: GetOptionWithTagsArgs| get_option_with_tags_inner(pool, a.id)),
-        "get_options_by_template" => call!(body, GetOptionsByTemplateArgs, |a: GetOptionsByTemplateArgs| get_options_by_template_inner(pool, a.template_id)),
-        "get_options_by_template_with_tags" => call!(body, GetOptionsByTemplateWithTagsArgs, |a: GetOptionsByTemplateWithTagsArgs| get_options_by_template_with_tags_inner(pool, a.template_id)),
-        "search_options" => call!(body, SearchOptionsArgs, |a: SearchOptionsArgs| search_options_inner(pool, a.query)),
-        "create_option" => call!(body, CreateOptionArgs, |a: CreateOptionArgs| create_option_inner(pool, a.option)),
-        "update_option" => call!(body, UpdateOptionArgs, |a: UpdateOptionArgs| update_option_inner(pool, a.id, a.updates)),
-        "delete_option" => call!(body, DeleteOptionArgs, |a: DeleteOptionArgs| delete_option_inner(pool, a.id)),
-        "add_tags_to_option" => call!(body, AddTagsToOptionArgs, |a: AddTagsToOptionArgs| add_tags_to_option_inner(pool, a.option_id, a.tag_ids)),
-        "remove_tags_from_option" => call!(body, RemoveTagsFromOptionArgs, |a: RemoveTagsFromOptionArgs| remove_tags_from_option_inner(pool, a.option_id, a.tag_ids)),
-        "set_option_tags" => call!(body, SetOptionTagsArgs, |a: SetOptionTagsArgs| set_option_tags_inner(pool, a.option_id, a.tag_ids)),
+        "get_option_by_id" => call!(body, GetOptionByIdArgs, |a: GetOptionByIdArgs| {
+            get_option_by_id_inner(pool, a.id)
+        }),
+        "get_option_with_tags" => call!(body, GetOptionWithTagsArgs, |a: GetOptionWithTagsArgs| {
+            get_option_with_tags_inner(pool, a.id)
+        }),
+        "get_options_by_template" => call!(
+            body,
+            GetOptionsByTemplateArgs,
+            |a: GetOptionsByTemplateArgs| get_options_by_template_inner(pool, a.template_id)
+        ),
+        "get_options_by_template_with_tags" => call!(
+            body,
+            GetOptionsByTemplateWithTagsArgs,
+            |a: GetOptionsByTemplateWithTagsArgs| get_options_by_template_with_tags_inner(
+                pool,
+                a.template_id
+            )
+        ),
+        "search_options" => call!(body, SearchOptionsArgs, |a: SearchOptionsArgs| {
+            search_options_inner(pool, a.query)
+        }),
+        "create_option" => call!(body, CreateOptionArgs, |a: CreateOptionArgs| {
+            create_option_inner(pool, a.option)
+        }),
+        "update_option" => call!(body, UpdateOptionArgs, |a: UpdateOptionArgs| {
+            update_option_inner(pool, a.id, a.updates)
+        }),
+        "delete_option" => call!(body, DeleteOptionArgs, |a: DeleteOptionArgs| {
+            delete_option_inner(pool, a.id)
+        }),
+        "add_tags_to_option" => call!(body, AddTagsToOptionArgs, |a: AddTagsToOptionArgs| {
+            add_tags_to_option_inner(pool, a.option_id, a.tag_ids)
+        }),
+        "remove_tags_from_option" => call!(
+            body,
+            RemoveTagsFromOptionArgs,
+            |a: RemoveTagsFromOptionArgs| remove_tags_from_option_inner(
+                pool,
+                a.option_id,
+                a.tag_ids
+            )
+        ),
+        "set_option_tags" => call!(body, SetOptionTagsArgs, |a: SetOptionTagsArgs| {
+            set_option_tags_inner(pool, a.option_id, a.tag_ids)
+        }),
         "get_all_templates" => match get_all_templates_inner(pool).await {
             Ok(v) => serde_json::to_value(v).unwrap(),
             Err(e) => serde_json::to_value(e).unwrap(),
         },
-        "get_template_by_id" => call!(body, GetTemplateByIdArgs, |a: GetTemplateByIdArgs| get_template_by_id_inner(pool, a.id)),
-        "get_templates_by_location" => call!(body, GetTemplatesByLocationArgs, |a: GetTemplatesByLocationArgs| get_templates_by_location_inner(pool, a.location)),
-        "get_templates_by_slot" => call!(body, GetTemplatesBySlotArgs, |a: GetTemplatesBySlotArgs| get_templates_by_slot_inner(pool, a.slot)),
-        "search_templates" => call!(body, SearchTemplatesArgs, |a: SearchTemplatesArgs| search_templates_inner(pool, a.query)),
-        "create_template" => call!(body, CreateTemplateArgs, |a: CreateTemplateArgs| create_template_inner(pool, a.template)),
-        "update_template" => call!(body, UpdateTemplateArgs, |a: UpdateTemplateArgs| update_template_inner(pool, a.id, a.updates)),
-        "delete_template" => call!(body, DeleteTemplateArgs, |a: DeleteTemplateArgs| delete_template_inner(pool, a.id)),
+        "get_template_by_id" => call!(body, GetTemplateByIdArgs, |a: GetTemplateByIdArgs| {
+            get_template_by_id_inner(pool, a.id)
+        }),
+        "get_templates_by_location" => call!(
+            body,
+            GetTemplatesByLocationArgs,
+            |a: GetTemplatesByLocationArgs| get_templates_by_location_inner(pool, a.location)
+        ),
+        "get_templates_by_slot" => {
+            call!(body, GetTemplatesBySlotArgs, |a: GetTemplatesBySlotArgs| {
+                get_templates_by_slot_inner(pool, a.slot)
+            })
+        }
+        "search_templates" => call!(body, SearchTemplatesArgs, |a: SearchTemplatesArgs| {
+            search_templates_inner(pool, a.query)
+        }),
+        "create_template" => call!(body, CreateTemplateArgs, |a: CreateTemplateArgs| {
+            create_template_inner(pool, a.template)
+        }),
+        "update_template" => call!(body, UpdateTemplateArgs, |a: UpdateTemplateArgs| {
+            update_template_inner(pool, a.id, a.updates)
+        }),
+        "delete_template" => call!(body, DeleteTemplateArgs, |a: DeleteTemplateArgs| {
+            delete_template_inner(pool, a.id)
+        }),
         "get_all_tags" => match get_all_tags_inner(pool).await {
             Ok(v) => serde_json::to_value(v).unwrap(),
             Err(e) => serde_json::to_value(e).unwrap(),
         },
-        "get_tag_by_id" => call!(body, GetTagByIdArgs, |a: GetTagByIdArgs| get_tag_by_id_inner(pool, a.id)),
-        "get_tag_by_name" => call!(body, GetTagByNameArgs, |a: GetTagByNameArgs| get_tag_by_name_inner(pool, a.name)),
-        "get_tags_by_category" => call!(body, GetTagsByCategoryArgs, |a: GetTagsByCategoryArgs| get_tags_by_category_inner(pool, a.category)),
-        "get_tag_children" => call!(body, GetTagChildrenArgs, |a: GetTagChildrenArgs| get_tag_children_inner(pool, a.parent_id)),
-        "create_tag" => call!(body, CreateTagArgs, |a: CreateTagArgs| create_tag_inner(pool, a.tag)),
-        "update_tag" => call!(body, UpdateTagArgs, |a: UpdateTagArgs| update_tag_inner(pool, a.id, a.updates)),
-        "delete_tag" => call!(body, DeleteTagArgs, |a: DeleteTagArgs| delete_tag_inner(pool, a.id)),
+        "get_tag_by_id" => call!(body, GetTagByIdArgs, |a: GetTagByIdArgs| {
+            get_tag_by_id_inner(pool, a.id)
+        }),
+        "get_tag_by_name" => call!(body, GetTagByNameArgs, |a: GetTagByNameArgs| {
+            get_tag_by_name_inner(pool, a.name)
+        }),
+        "get_tags_by_category" => call!(body, GetTagsByCategoryArgs, |a: GetTagsByCategoryArgs| {
+            get_tags_by_category_inner(pool, a.category)
+        }),
+        "get_tag_children" => call!(body, GetTagChildrenArgs, |a: GetTagChildrenArgs| {
+            get_tag_children_inner(pool, a.parent_id)
+        }),
+        "create_tag" => call!(body, CreateTagArgs, |a: CreateTagArgs| create_tag_inner(
+            pool, a.tag
+        )),
+        "update_tag" => call!(body, UpdateTagArgs, |a: UpdateTagArgs| update_tag_inner(
+            pool, a.id, a.updates
+        )),
+        "delete_tag" => call!(body, DeleteTagArgs, |a: DeleteTagArgs| delete_tag_inner(
+            pool, a.id
+        )),
         other => err_json(&format!("unknown command: {other}")),
     }
 }
@@ -381,16 +489,43 @@ async fn seed_demo_data(pool: &SqlitePool) {
             }
         }
     }
-    let t_bread =
-        tmpl(pool, "Pane con marmellata", vec![SlotType::Breakfast, SlotType::MorningSnack]).await;
-    let t_yogurt =
-        tmpl(pool, "Yogurt e frutta", vec![SlotType::MorningSnack, SlotType::AfternoonSnack]).await;
-    let t_pasta = tmpl(pool, "Pasta al pomodoro", vec![SlotType::Lunch, SlotType::Dinner]).await;
-    let t_fish = tmpl(pool, "Pesce al forno", vec![SlotType::Lunch, SlotType::Dinner]).await;
-    let t_chicken =
-        tmpl(pool, "Petto di pollo e insalata", vec![SlotType::Lunch, SlotType::Dinner]).await;
+    let t_bread = tmpl(
+        pool,
+        "Pane con marmellata",
+        vec![SlotType::Breakfast, SlotType::MorningSnack],
+    )
+    .await;
+    let t_yogurt = tmpl(
+        pool,
+        "Yogurt e frutta",
+        vec![SlotType::MorningSnack, SlotType::AfternoonSnack],
+    )
+    .await;
+    let t_pasta = tmpl(
+        pool,
+        "Pasta al pomodoro",
+        vec![SlotType::Lunch, SlotType::Dinner],
+    )
+    .await;
+    let t_fish = tmpl(
+        pool,
+        "Pesce al forno",
+        vec![SlotType::Lunch, SlotType::Dinner],
+    )
+    .await;
+    let t_chicken = tmpl(
+        pool,
+        "Petto di pollo e insalata",
+        vec![SlotType::Lunch, SlotType::Dinner],
+    )
+    .await;
     let t_eggs = tmpl(pool, "Uova e verdura", vec![SlotType::Breakfast]).await;
-    let t_soup = tmpl(pool, "Zuppa di legumi", vec![SlotType::Lunch, SlotType::Dinner]).await;
+    let t_soup = tmpl(
+        pool,
+        "Zuppa di legumi",
+        vec![SlotType::Lunch, SlotType::Dinner],
+    )
+    .await;
 
     // --- Options ---
     async fn opt(pool: &SqlitePool, template_id: i64, name: &str) -> Option<i64> {
@@ -444,7 +579,10 @@ async fn seed_demo_data(pool: &SqlitePool) {
         (None, None)
     };
     let (o_orata, o_salmone) = if let Some(tid) = t_fish {
-        (opt(&pool, tid, "orata al forno").await, opt(&pool, tid, "salmone al forno").await)
+        (
+            opt(&pool, tid, "orata al forno").await,
+            opt(&pool, tid, "salmone al forno").await,
+        )
     } else {
         (None, None)
     };
@@ -473,7 +611,12 @@ async fn seed_demo_data(pool: &SqlitePool) {
         (None, None)
     };
 
-    set_tags(&pool, o_pasta_int.unwrap_or(0), vec![pasta, pasta_integrale]).await;
+    set_tags(
+        &pool,
+        o_pasta_int.unwrap_or(0),
+        vec![pasta, pasta_integrale],
+    )
+    .await;
     set_tags(&pool, o_pesto.unwrap_or(0), vec![pasta]).await;
     set_tags(&pool, o_orata.unwrap_or(0), vec![pesce]).await;
     set_tags(&pool, o_salmone.unwrap_or(0), vec![pesce]).await;
@@ -532,19 +675,21 @@ async fn seed_demo_data(pool: &SqlitePool) {
 
 #[tokio::main]
 async fn main() {
-    let db_path = std::env::var("DATABASE_PATH")
-        .unwrap_or_else(|_| "/data/nutrition.db".to_string());
+    let db_path =
+        std::env::var("DATABASE_PATH").unwrap_or_else(|_| "/data/nutrition.db".to_string());
     let pool = nutrition_helper::db::initialize_database(PathBuf::from(&db_path))
         .await
         .expect("failed to initialize database");
     println!("database ready at {db_path}");
 
-    if std::env::var("SEED_DEMO").map(|v| v != "false").unwrap_or(true) {
+    if std::env::var("SEED_DEMO")
+        .map(|v| v != "false")
+        .unwrap_or(true)
+    {
         seed_demo_data(&pool).await;
     }
 
-    let static_dir =
-        std::env::var("STATIC_DIR").unwrap_or_else(|_| "dist-web".to_string());
+    let static_dir = std::env::var("STATIC_DIR").unwrap_or_else(|_| "dist-web".to_string());
     let index = PathBuf::from(&static_dir).join("index.html");
     let app = Router::new()
         .route("/api/{cmd}", post(handle_api))

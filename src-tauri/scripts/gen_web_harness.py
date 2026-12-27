@@ -4,6 +4,10 @@ Tauri command signatures. Run: python3 src-tauri/scripts/gen_web_harness.py
 (from the repo root; paths are script-relative). The generated file is
 committed; rerun this only when command signatures change.
 
+IMPORTANT: after regenerating, run `cargo fmt --all` in src-tauri/ — the
+template output is intentionally not rustfmt-formatted, and CI's fmt gate
+will fail otherwise.
+
 Parses the four command modules for `pub async fn NAME(args..., pool: State<...>) -> RET`
 wrappers and emits:
   - one #[derive(Deserialize)] args struct per command (skipped for zero-arg commands)
