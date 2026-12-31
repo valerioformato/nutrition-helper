@@ -10,6 +10,8 @@ import {
     MealTemplate,
     SlotType,
 } from "../lib/types";
+import { getSlotDisplayName, SLOT_ORDER } from "../lib/slots";
+import { toDateString } from "../lib/utils";
 
 // Helper type for entry with full meal details
 interface EntryWithDetails {
@@ -46,7 +48,7 @@ export function DailyView() {
     setLoading(true);
     setError(null);
     try {
-      const dateStr = selectedDate.toISOString().split("T")[0];
+      const dateStr = toDateString(selectedDate);
       const dayEntries = await getEntriesByDate(dateStr);
 
       // Fetch full details for each entry
@@ -86,13 +88,7 @@ export function DailyView() {
   };
 
   // All 5 meal slots in order
-  const slots: SlotType[] = [
-    SlotType.Breakfast,
-    SlotType.MorningSnack,
-    SlotType.Lunch,
-    SlotType.AfternoonSnack,
-    SlotType.Dinner,
-  ];
+  const slots = SLOT_ORDER;
 
   // Format date for display
   const formatDate = (date: Date): string => {
@@ -279,7 +275,7 @@ export function DailyView() {
           }}
           slotType={selectedSlot}
           slotName={getSlotDisplayName(selectedSlot)}
-          date={selectedDate.toISOString().split("T")[0]}
+          date={toDateString(selectedDate)}
           onSuccess={() => {
             // Refresh entries to show the newly added meal
             loadEntries();
@@ -307,22 +303,4 @@ export function DailyView() {
       )}
     </div>
   );
-}
-
-// Helper function to get human-readable slot names
-function getSlotDisplayName(slot: SlotType): string {
-  switch (slot) {
-    case SlotType.Breakfast:
-      return "Breakfast";
-    case SlotType.MorningSnack:
-      return "Morning Snack";
-    case SlotType.Lunch:
-      return "Lunch";
-    case SlotType.AfternoonSnack:
-      return "Afternoon Snack";
-    case SlotType.Dinner:
-      return "Dinner";
-    default:
-      return slot;
-  }
 }

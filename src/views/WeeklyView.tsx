@@ -1,0 +1,327 @@
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { MealDetailEditor } from "../components/meals/MealDetailEditor";
+import { MealWizardModal } from "../components/meals/MealWizardModal";
+import {
+  getEntriesByDateRange,
+  getOptionById,
+  getTemplateById,
+} from "../lib/api";
+import { getSlotDisplayName, SLOT_ORDER } from "../lib/slots";
+import { MealEntry, MealOption, MealTemplate, SlotType } from "../lib/types";
+import {
+  formatISOWeekLabel,
+  formatISOWeekNumber,
+  getCurrentWeek,
+  getWeekDates,
+  isCurrentISOWeek,
+  shiftISOWeek,
+  toDateString,
+} from "../lib/utils";
+
+/** Entry with full meal details (same shape DailyView uses). */
+interface EntryWithDetails {
+  entry: MealEntry;
+  option: MealOption;
+  template: MealTemplate;
+}
+
+/** A (date, slot) pair targeted by the add-meal wizard. */
+interface WizardTarget {
+  date: string; // YYYY-MM-DD
+  slot: SlotType;
+}
+
+/** Short weekday labels (Mon-first) — explicit table for deterministic output. */
+const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function cellKey(date: string, slot: SlotType): string {
+  return `${date}|${slot}`;
+}
+
+/**
+ * WeeklyView — 7-day meal grid with ISO-week navigation (Phase 6).
+ *
+ * Columns are Monday→Sunday, rows are the five meal slots. Clicking a filled
+ * cell opens the MealDetailEditor; an empty cell opens the add-meal wizard
+ * for that exact date/slot. All data comes from the same backend commands
+ * the daily view uses (get_entries_by_date_range + option/template lookups).
+ */
+export function WeeklyView() {
+  const [week, setWeek] = useState<string>(() => getCurrentWeek());
+  const [wizardTarget, setWizardTarget] = useState<WizardTarget | null>(null);
+  const [editingEntry, setEditingEntry] = useState<EntryWithDetails | null>(
+    null
+  );
+  const [entriesBySlot, setEntriesBySlot] = useState<
+    Map<string, EntryWithDetails>
+  >(new Map());
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const weekDates = getWeekDates(week);
+
+  const loadEntries = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const dates = getWeekDates(week);
+      const entries = await getEntriesByDateRange(
+        toDateString(dates[0]),
+        toDateString(dates[6])
+      );
+
+      // Resolve option + template details for every entry (in parallel).
+      const withDetails = await Promise.all(
+        entries.map(async (entry): Promise<EntryWithDetails | null> => {
+          try {
+            const option = await getOptionById(entry.meal_option_id);
+            if (!option) {
+              console.error(
+                `Option not found for entry ${entry.id}`
+              );
+              return null;
+            }
+            const template = await getTemplateById(option.template_id);
+            if (!template) {
+              console.error(`Template not found for option ${option.id}`);
+              return null;
+            }
+            return { entry, option, template };
+          } catch (err) {
+            console.error(
+              `Failed to load details for entry ${entry.id}:`,
+              err
+            );
+            return null;
+          }
+        })
+      );
+
+      const map = new Map<string, EntryWithDetails>();
+      for (const item of withDetails) {
+        if (item) {
+          map.set(cellKey(item.entry.date, item.entry.slot_type), item);
+        }
+      }
+      setEntriesBySlot(map);
+    } catch (err) {
+      console.error("Failed to load weekly entries:", err);
+      setError("Failed to load the week. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [week]);
+
+  useEffect(() => {
+    loadEntries();
+  }, [loadEntries]);
+
+  const todayString = toDateString(new Date());
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-white shadow">
+        <div className="max-w-7xl mx-auto px-4 py-6">
+          <h1 className="text-3xl font-bold text-gray-900">
+            Nutrition Helper
+          </h1>
+          <p className="text-gray-600 mt-1">Weekly Meal Planner</p>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        {/* Week Navigator */}
+        <div className="bg-white rounded-lg shadow-md p-4 mb-6">
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => setWeek(shiftISOWeek(week, -1))}
+              className="px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+              aria-label="Previous week"
+            >
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 19l-7-7 7-7"
+                />
+              </svg>
+            </button>
+
+            <div className="flex flex-col items-center">
+              <h2 className="text-xl font-semibold text-gray-900">
+                {formatISOWeekNumber(week)}
+                <span className="text-gray-500 font-normal">
+                  {" "}
+                  · {formatISOWeekLabel(week)}
+                </span>
+              </h2>
+              {!isCurrentISOWeek(week) && (
+                <button
+                  onClick={() => setWeek(getCurrentWeek())}
+                  className="mt-1 text-sm text-blue-600 hover:text-blue-800 transition-colors"
+                >
+                  Go to this week
+                </button>
+              )}
+            </div>
+
+            <button
+              onClick={() => setWeek(shiftISOWeek(week, 1))}
+              className="px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+              aria-label="Next week"
+            >
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 5l7 7-7 7"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Weekly Grid */}
+        {loading && (
+          <div className="text-center py-8 text-gray-500">Loading week...</div>
+        )}
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-md p-4">
+            <p className="text-red-800">{error}</p>
+            <button
+              onClick={loadEntries}
+              className="mt-2 text-sm text-red-600 hover:text-red-800 underline"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && (
+          <div className="bg-white rounded-lg shadow-md overflow-x-auto">
+            <div
+              className="grid min-w-[900px]"
+              style={{
+                gridTemplateColumns: "8rem repeat(7, minmax(0, 1fr))",
+              }}
+            >
+              {/* Corner + day headers */}
+              <div className="p-2 border-b border-gray-200 bg-gray-50" />
+              {weekDates.map((d, i) => {
+                const dateStr = toDateString(d);
+                const isToday = dateStr === todayString;
+                return (
+                  <div
+                    key={dateStr}
+                    className={`p-2 border-b border-l border-gray-200 text-center ${
+                      isToday ? "bg-blue-50" : "bg-gray-50"
+                    }`}
+                  >
+                    <div className="text-xs font-medium text-gray-500 uppercase">
+                      {WEEKDAY_SHORT[i]}
+                    </div>
+                    <div
+                      className={`text-sm font-semibold ${
+                        isToday ? "text-blue-700" : "text-gray-900"
+                      }`}
+                    >
+                      {d.getDate()}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* One row per meal slot */}
+              {SLOT_ORDER.map((slot) => (
+                <Fragment key={slot}>
+                  <div className="p-2 border-b border-gray-200 bg-gray-50 text-sm font-medium text-gray-700 flex items-center">
+                    {getSlotDisplayName(slot)}
+                  </div>
+                  {weekDates.map((d) => {
+                    const dateStr = toDateString(d);
+                    const item = entriesBySlot.get(cellKey(dateStr, slot));
+                    return item ? (
+                      <button
+                        key={dateStr}
+                        onClick={() => setEditingEntry(item)}
+                        className="p-2 border-b border-l border-gray-200 text-left hover:bg-blue-50 transition-colors"
+                        title={`${item.option.name} — ${item.template.name}${
+                          item.entry.completed ? " (completed)" : ""
+                        }`}
+                      >
+                        <div className="text-sm font-medium text-gray-900 truncate">
+                          {item.entry.completed ? "✓ " : ""}
+                          {item.option.name}
+                        </div>
+                        <div className="text-xs text-gray-500 truncate">
+                          {item.template.name}
+                        </div>
+                      </button>
+                    ) : (
+                      <button
+                        key={dateStr}
+                        onClick={() => setWizardTarget({ date: dateStr, slot })}
+                        className="p-2 border-b border-l border-gray-200 text-center text-gray-300 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                        aria-label={`Add meal to ${getSlotDisplayName(
+                          slot
+                        )} on ${dateStr}`}
+                      >
+                        +
+                      </button>
+                    );
+                  })}
+                </Fragment>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Add-meal wizard for the targeted date/slot */}
+      {wizardTarget && (
+        <MealWizardModal
+          key={`wizard-${wizardTarget.date}-${wizardTarget.slot}`}
+          isOpen={true}
+          onClose={() => setWizardTarget(null)}
+          slotType={wizardTarget.slot}
+          slotName={getSlotDisplayName(wizardTarget.slot)}
+          date={wizardTarget.date}
+          onSuccess={() => {
+            setWizardTarget(null);
+            loadEntries();
+          }}
+        />
+      )}
+
+      {/* Meal detail editor (Phase 4 component, reused as-is) */}
+      {editingEntry && (
+        <MealDetailEditor
+          onClose={() => setEditingEntry(null)}
+          entry={editingEntry.entry}
+          option={editingEntry.option}
+          template={editingEntry.template}
+          slotName={getSlotDisplayName(editingEntry.entry.slot_type)}
+          onSuccess={() => {
+            setEditingEntry(null);
+            loadEntries();
+          }}
+        />
+      )}
+    </div>
+  );
+}
