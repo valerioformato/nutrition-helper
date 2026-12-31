@@ -23,6 +23,8 @@ interface MealSelectionModalProps {
   onClose: () => void;
   slotType: SlotType;
   slotName: string;
+  /** ISO week ("YYYY-WW") whose usage counts against weekly limits. */
+  week?: string;
   onSelectTemplate: (template: MealTemplate) => void;
 }
 
@@ -31,6 +33,7 @@ export function MealSelectionModal({
   onClose,
   slotType,
   slotName,
+  week,
   onSelectTemplate,
 }: MealSelectionModalProps) {
   const [templates, setTemplates] = useState<MealTemplate[]>([]);
@@ -130,8 +133,9 @@ export function MealSelectionModal({
       const optionsArrays = await Promise.all(optionsPromises);
       const allOptions = optionsArrays.flat();
       
-      // Fetch weekly usage for all options
-      const currentWeek = getCurrentWeek();
+      // Fetch weekly usage for all options — scoped to the week being
+      // planned (falls back to the current week for direct use).
+      const currentWeek = week ?? getCurrentWeek();
       const usagePromises = allOptions.map(async (option) => {
         try {
           const usage = await getWeeklyUsage(option.id, currentWeek);

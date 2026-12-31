@@ -9,6 +9,13 @@ interface MealWizardModalProps {
   slotType: SlotType;
   slotName: string;
   date: string;
+  /**
+   * ISO week ("YYYY-WW") the target date belongs to. Weekly-limit usage is
+   * checked against THIS week, not the current one — planning next week must
+   * not be blocked by templates exhausted this week. Defaults to the current
+   * week when omitted.
+   */
+  week?: string;
   onSuccess: () => void;
 }
 
@@ -25,6 +32,7 @@ export function MealWizardModal({
   slotType,
   slotName,
   date,
+  week,
   onSuccess,
 }: MealWizardModalProps) {
   const [step, setStep] = useState<1 | 2>(1);
@@ -74,6 +82,7 @@ export function MealWizardModal({
           onClose={handleClose}
           slotType={slotType}
           slotName={slotName}
+          week={week}
           onSelectTemplate={handleTemplateSelect}
         />
       )}
@@ -88,6 +97,7 @@ export function MealWizardModal({
           slotType={slotType}
           slotName={slotName}
           date={date}
+          week={week}
           onSuccess={handleSuccess}
           onBack={handleBack}
         />
