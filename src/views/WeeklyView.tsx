@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { MealDetailEditor } from "../components/meals/MealDetailEditor";
 import { MealWizardModal } from "../components/meals/MealWizardModal";
 import {
@@ -58,9 +58,15 @@ export function WeeklyView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Guards against stale week requests: only the latest loadEntries call may
+  // update state (rapid prev/next navigation can otherwise let an older,
+  // slower request overwrite the newer week's entries).
+  const loadIdRef = useRef(0);
+
   const weekDates = getWeekDates(week);
 
   const loadEntries = useCallback(async () => {
+    const loadId = ++loadIdRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -71,44 +77,46 @@ export function WeeklyView() {
       );
 
       // Resolve option + template details for every entry (in parallel).
+      // A failed lookup FAILS THE WHOLE LOAD on purpose: silently dropping
+      // an entry would render its cell as an empty "Add meal" slot and hide
+      // an existing meal from the user.
       const withDetails = await Promise.all(
-        entries.map(async (entry): Promise<EntryWithDetails | null> => {
-          try {
-            const option = await getOptionById(entry.meal_option_id);
-            if (!option) {
-              console.error(
-                `Option not found for entry ${entry.id}`
-              );
-              return null;
-            }
-            const template = await getTemplateById(option.template_id);
-            if (!template) {
-              console.error(`Template not found for option ${option.id}`);
-              return null;
-            }
-            return { entry, option, template };
-          } catch (err) {
-            console.error(
-              `Failed to load details for entry ${entry.id}:`,
-              err
+        entries.map(async (entry): Promise<EntryWithDetails> => {
+          const option = await getOptionById(entry.meal_option_id);
+          if (!option) {
+            throw new Error(
+              `Meal details unavailable for entry ${entry.id} (option missing)`
             );
-            return null;
           }
+          const template = await getTemplateById(option.template_id);
+          if (!template) {
+            throw new Error(
+              `Meal details unavailable for entry ${entry.id} (template missing)`
+            );
+          }
+          return { entry, option, template };
         })
       );
 
+      if (loadId !== loadIdRef.current) {
+        return; // a newer request superseded this one — drop stale results
+      }
+
       const map = new Map<string, EntryWithDetails>();
       for (const item of withDetails) {
-        if (item) {
-          map.set(cellKey(item.entry.date, item.entry.slot_type), item);
-        }
+        map.set(cellKey(item.entry.date, item.entry.slot_type), item);
       }
       setEntriesBySlot(map);
     } catch (err) {
+      if (loadId !== loadIdRef.current) {
+        return; // superseded — don't clobber the newer request's state
+      }
       console.error("Failed to load weekly entries:", err);
       setError("Failed to load the week. Please try again.");
     } finally {
-      setLoading(false);
+      if (loadId === loadIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [week]);
 
@@ -260,6 +268,11 @@ export function WeeklyView() {
                         key={dateStr}
                         onClick={() => setEditingEntry(item)}
                         className="p-2 border-b border-l border-gray-200 text-left hover:bg-blue-50 transition-colors"
+                        aria-label={`${item.option.name} (${item.template.name}), ${getSlotDisplayName(
+                          slot
+                        )} on ${dateStr}${
+                          item.entry.completed ? " (completed)" : ""
+                        }`}
                         title={`${item.option.name} — ${item.template.name}${
                           item.entry.completed ? " (completed)" : ""
                         }`}
@@ -292,7 +305,9 @@ export function WeeklyView() {
         )}
       </div>
 
-      {/* Add-meal wizard for the targeted date/slot */}
+      {/* Add-meal wizard for the targeted date/slot. The week prop keeps the
+          wizard's weekly-limit checks scoped to the week being planned, not
+          the current one. */}
       {wizardTarget && (
         <MealWizardModal
           key={`wizard-${wizardTarget.date}-${wizardTarget.slot}`}
@@ -301,6 +316,7 @@ export function WeeklyView() {
           slotType={wizardTarget.slot}
           slotName={getSlotDisplayName(wizardTarget.slot)}
           date={wizardTarget.date}
+          week={week}
           onSuccess={() => {
             setWizardTarget(null);
             loadEntries();

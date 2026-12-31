@@ -18,6 +18,8 @@ interface OptionSelectionModalProps {
   slotType: SlotType;
   slotName: string;
   date: string; // ISO date string
+  /** ISO week ("YYYY-WW") whose usage counts against weekly limits. */
+  week?: string;
   onSuccess: () => void;
   onBack?: () => void; // Optional back button callback
 }
@@ -29,6 +31,7 @@ export function OptionSelectionModal({
   slotType,
   slotName,
   date,
+  week,
   onSuccess,
   onBack,
 }: OptionSelectionModalProps) {
@@ -68,8 +71,9 @@ export function OptionSelectionModal({
         { templateId: template.id }
       );
       
-      // Fetch weekly usage for all options
-      const currentWeek = getCurrentWeek();
+      // Fetch weekly usage for all options — scoped to the week being
+      // planned (falls back to the current week for direct use).
+      const currentWeek = week ?? getCurrentWeek();
       const usagePromises = templateOptions.map(async (option) => {
         try {
           const usage = await getWeeklyUsage(option.id, currentWeek);

@@ -1,12 +1,17 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 
+import { MealSelectionModal } from "../components/meals/MealSelectionModal";
 import {
+  getAllTags,
+  getAllTemplates,
   getEntriesByDateRange,
   getOptionById,
+  getRecentEntries,
   getTemplateById,
+  getWeeklyUsage,
 } from "../lib/api";
 import {
   LocationType,
@@ -28,12 +33,21 @@ vi.mock("../lib/api", () => ({
   getEntriesByDateRange: vi.fn(),
   getOptionById: vi.fn(),
   getTemplateById: vi.fn(),
+  getAllTags: vi.fn(),
+  getAllTemplates: vi.fn(),
+  getRecentEntries: vi.fn(),
+  getWeeklyUsage: vi.fn(),
+  createEntry: vi.fn(),
 }));
 
 const mockedRange = vi.mocked(getEntriesByDateRange);
 const mockedOption = vi.mocked(getOptionById);
 const mockedTemplate = vi.mocked(getTemplateById);
 const mockedInvoke = vi.mocked(invoke);
+const mockedAllTags = vi.mocked(getAllTags);
+const mockedAllTemplates = vi.mocked(getAllTemplates);
+const mockedRecentEntries = vi.mocked(getRecentEntries);
+const mockedWeeklyUsage = vi.mocked(getWeeklyUsage);
 
 const TIMESTAMP = "2026-12-28T08:00:00Z";
 
@@ -95,6 +109,10 @@ beforeEach(() => {
   mockedRange.mockResolvedValue([]);
   mockedOption.mockResolvedValue(makeOption());
   mockedTemplate.mockResolvedValue(makeTemplate());
+  mockedAllTags.mockResolvedValue([]);
+  mockedAllTemplates.mockResolvedValue([]);
+  mockedRecentEntries.mockResolvedValue([]);
+  mockedWeeklyUsage.mockResolvedValue(null);
 });
 
 describe("WeeklyView", () => {
@@ -200,5 +218,131 @@ describe("WeeklyView", () => {
     await user.click(screen.getByText("Try again"));
 
     expect(await screen.findByText(/frittata/)).toBeInTheDocument();
+  });
+
+  it("fails the whole week when an entry's details cannot be loaded", async () => {
+    // Copilot review: a rejected lookup must NOT render the cell as an empty
+    // "Add meal" slot — that would silently hide an existing meal.
+    mockedRange.mockResolvedValue([makeEntry()]);
+    mockedOption.mockRejectedValue(new Error("lookup failed"));
+    render(<WeeklyView />);
+
+    expect(
+      await screen.findByText("Failed to load the week. Please try again.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/frittata/)).not.toBeInTheDocument();
+  });
+
+  it("drops a stale week response that lands after a newer one", async () => {
+    // Copilot review: rapid navigation can leave an older request in flight;
+    // if it resolves last it must not overwrite the newer week's state.
+    const current = getCurrentWeek();
+    const next = shiftISOWeek(current, 1);
+    const tueCurrent = toDateString(getWeekDates(current)[1]);
+    const tueNext = toDateString(getWeekDates(next)[1]);
+
+    let resolveSlow!: (value: MealEntry[]) => void;
+    const slowPromise = new Promise<MealEntry[]>((resolve) => {
+      resolveSlow = resolve;
+    });
+
+    mockedRange
+      .mockReturnValueOnce(slowPromise) // load #1 (current week) — slow
+      .mockResolvedValueOnce([
+        makeEntry({ date: tueNext, meal_option_id: 7 }), // load #2 — fast
+      ]);
+
+    const user = userEvent.setup();
+    render(<WeeklyView />);
+
+    // Navigate while the first week is still loading.
+    await user.click(screen.getByLabelText("Next week"));
+
+    // The newer week's entries render…
+    expect(await screen.findByText(/frittata/)).toBeInTheDocument();
+
+    // …then the stale first-week response lands and must be ignored.
+    await act(async () => {
+      resolveSlow([makeEntry({ date: tueCurrent })]);
+      await new Promise((r) => setTimeout(r, 30));
+    });
+
+    expect(screen.getByText(/frittata/)).toBeInTheDocument();
+    expect(
+      screen.queryByText("Failed to load the week. Please try again.")
+    ).not.toBeInTheDocument();
+  });
+
+  it("labels filled cells with option, slot and date for screen readers", async () => {
+    // Copilot review: filled-cell buttons must be distinguishable by day,
+    // like the empty cells' aria-labels.
+    mockWeekWithEntry();
+    render(<WeeklyView />);
+
+    const tuesday = toDateString(getWeekDates(getCurrentWeek())[1]);
+    expect(
+      await screen.findByLabelText(
+        `frittata (Uova e verdura), Lunch on ${tuesday} (completed)`
+      )
+    ).toBeInTheDocument();
+  });
+});
+
+describe("MealSelectionModal weekly-usage week scoping", () => {
+  it("scopes usage lookups to the provided week", async () => {
+    // Copilot review: planning a different week must check limits against
+    // THAT week, not the current one.
+    mockedAllTemplates.mockResolvedValue([makeTemplate()]);
+    mockedInvoke.mockImplementation(async (command: string) => {
+      if (command === "get_options_by_template_with_tags") {
+        return [{ ...makeOption(), tags: [] }];
+      }
+      return [];
+    });
+
+    render(
+      <MealSelectionModal
+        isOpen={true}
+        onClose={() => {}}
+        slotType={SlotType.Dinner}
+        slotName="Dinner"
+        week="2027-01"
+        onSelectTemplate={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mockedWeeklyUsage).toHaveBeenCalled();
+    });
+    for (const call of mockedWeeklyUsage.mock.calls) {
+      expect(call[1]).toBe("2027-01");
+    }
+  });
+
+  it("falls back to the current week when none is provided", async () => {
+    mockedAllTemplates.mockResolvedValue([makeTemplate()]);
+    mockedInvoke.mockImplementation(async (command: string) => {
+      if (command === "get_options_by_template_with_tags") {
+        return [{ ...makeOption(), tags: [] }];
+      }
+      return [];
+    });
+
+    render(
+      <MealSelectionModal
+        isOpen={true}
+        onClose={() => {}}
+        slotType={SlotType.Dinner}
+        slotName="Dinner"
+        onSelectTemplate={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mockedWeeklyUsage).toHaveBeenCalled();
+    });
+    for (const call of mockedWeeklyUsage.mock.calls) {
+      expect(call[1]).toBe(getCurrentWeek());
+    }
   });
 });

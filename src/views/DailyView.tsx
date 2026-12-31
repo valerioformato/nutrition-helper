@@ -11,7 +11,7 @@ import {
     SlotType,
 } from "../lib/types";
 import { getSlotDisplayName, SLOT_ORDER } from "../lib/slots";
-import { toDateString } from "../lib/utils";
+import { getISOWeekString, toDateString } from "../lib/utils";
 
 // Helper type for entry with full meal details
 interface EntryWithDetails {
@@ -276,6 +276,7 @@ export function DailyView() {
           slotType={selectedSlot}
           slotName={getSlotDisplayName(selectedSlot)}
           date={toDateString(selectedDate)}
+          week={getISOWeekString(selectedDate)}
           onSuccess={() => {
             // Refresh entries to show the newly added meal
             loadEntries();
