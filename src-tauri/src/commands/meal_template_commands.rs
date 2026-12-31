@@ -10,7 +10,12 @@ use tauri::State;
 /// Get all meal templates
 #[tauri::command]
 pub async fn get_all_templates(pool: State<'_, SqlitePool>) -> ApiResult<Vec<MealTemplate>> {
-    MealTemplateRepository::get_all(pool.inner())
+    get_all_templates_inner(pool.inner()).await
+}
+
+/// Non-Tauri version of `get_all_templates` (for the web harness and tests).
+pub async fn get_all_templates_inner(pool: &SqlitePool) -> ApiResult<Vec<MealTemplate>> {
+    MealTemplateRepository::get_all(pool)
         .await
         .map_err(Into::into)
 }
@@ -21,7 +26,15 @@ pub async fn get_template_by_id(
     id: i64,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Option<MealTemplate>> {
-    MealTemplateRepository::get_by_id(pool.inner(), id)
+    get_template_by_id_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `get_template_by_id` (for the web harness and tests).
+pub async fn get_template_by_id_inner(
+    pool: &SqlitePool,
+    id: i64,
+) -> ApiResult<Option<MealTemplate>> {
+    MealTemplateRepository::get_by_id(pool, id)
         .await
         .map_err(Into::into)
 }
@@ -32,7 +45,15 @@ pub async fn get_templates_by_location(
     location: LocationType,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealTemplate>> {
-    MealTemplateRepository::get_by_location(pool.inner(), location)
+    get_templates_by_location_inner(pool.inner(), location).await
+}
+
+/// Non-Tauri version of `get_templates_by_location` (for the web harness and tests).
+pub async fn get_templates_by_location_inner(
+    pool: &SqlitePool,
+    location: LocationType,
+) -> ApiResult<Vec<MealTemplate>> {
+    MealTemplateRepository::get_by_location(pool, location)
         .await
         .map_err(Into::into)
 }
@@ -43,7 +64,15 @@ pub async fn get_templates_by_slot(
     slot: SlotType,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealTemplate>> {
-    MealTemplateRepository::get_by_slot(pool.inner(), slot)
+    get_templates_by_slot_inner(pool.inner(), slot).await
+}
+
+/// Non-Tauri version of `get_templates_by_slot` (for the web harness and tests).
+pub async fn get_templates_by_slot_inner(
+    pool: &SqlitePool,
+    slot: SlotType,
+) -> ApiResult<Vec<MealTemplate>> {
+    MealTemplateRepository::get_by_slot(pool, slot)
         .await
         .map_err(Into::into)
 }
@@ -54,7 +83,15 @@ pub async fn search_templates(
     query: String,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealTemplate>> {
-    MealTemplateRepository::search(pool.inner(), &query)
+    search_templates_inner(pool.inner(), query).await
+}
+
+/// Non-Tauri version of `search_templates` (for the web harness and tests).
+pub async fn search_templates_inner(
+    pool: &SqlitePool,
+    query: String,
+) -> ApiResult<Vec<MealTemplate>> {
+    MealTemplateRepository::search(pool, &query)
         .await
         .map_err(Into::into)
 }
@@ -65,7 +102,15 @@ pub async fn create_template(
     template: CreateMealTemplate,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<MealTemplate> {
-    MealTemplateRepository::create(pool.inner(), template)
+    create_template_inner(pool.inner(), template).await
+}
+
+/// Non-Tauri version of `create_template` (for the web harness and tests).
+pub async fn create_template_inner(
+    pool: &SqlitePool,
+    template: CreateMealTemplate,
+) -> ApiResult<MealTemplate> {
+    MealTemplateRepository::create(pool, template)
         .await
         .map_err(Into::into)
 }
@@ -77,7 +122,16 @@ pub async fn update_template(
     updates: UpdateMealTemplate,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<MealTemplate> {
-    MealTemplateRepository::update(pool.inner(), id, updates)
+    update_template_inner(pool.inner(), id, updates).await
+}
+
+/// Non-Tauri version of `update_template` (for the web harness and tests).
+pub async fn update_template_inner(
+    pool: &SqlitePool,
+    id: i64,
+    updates: UpdateMealTemplate,
+) -> ApiResult<MealTemplate> {
+    MealTemplateRepository::update(pool, id, updates)
         .await
         .map_err(Into::into)
 }
@@ -85,7 +139,12 @@ pub async fn update_template(
 /// Delete a meal template
 #[tauri::command]
 pub async fn delete_template(id: i64, pool: State<'_, SqlitePool>) -> ApiResult<bool> {
-    MealTemplateRepository::delete(pool.inner(), id)
+    delete_template_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `delete_template` (for the web harness and tests).
+pub async fn delete_template_inner(pool: &SqlitePool, id: i64) -> ApiResult<bool> {
+    MealTemplateRepository::delete(pool, id)
         .await
         .map_err(Into::into)
 }

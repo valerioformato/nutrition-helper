@@ -20,6 +20,8 @@ sqlx = { version = "0.8", features = [
 ] }
 tokio = { version = "1", features = ["full"] }
 chrono = { version = "0.4", features = ["serde"] }
+axum = { version = "0.8", optional = true }
+tower-http = { version = "0.6", features = ["fs"], optional = true }
 
 [dev-dependencies]
 tokio-test = "0.4"
@@ -28,3 +30,11 @@ tempfile = "3.8"
 [features]
 # This feature is used for production builds or when a dev server is not specified, DO NOT REMOVE!!
 custom-protocol = ["tauri/custom-protocol"]
+# Web test harness: serves the frontend + a JSON API mirroring the Tauri
+# commands so the app can be tested in a browser (see src/bin/web_harness.rs).
+web = ["dep:axum", "dep:tower-http"]
+
+[[bin]]
+name = "web-harness"
+path = "src/bin/web_harness.rs"
+required-features = ["web"]

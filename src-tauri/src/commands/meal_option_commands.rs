@@ -10,7 +10,12 @@ use tauri::State;
 /// Get all meal options
 #[tauri::command]
 pub async fn get_all_options(pool: State<'_, SqlitePool>) -> ApiResult<Vec<MealOption>> {
-    MealOptionRepository::get_all(pool.inner())
+    get_all_options_inner(pool.inner()).await
+}
+
+/// Non-Tauri version of `get_all_options` (for the web harness and tests).
+pub async fn get_all_options_inner(pool: &SqlitePool) -> ApiResult<Vec<MealOption>> {
+    MealOptionRepository::get_all(pool)
         .await
         .map_err(Into::into)
 }
@@ -21,7 +26,12 @@ pub async fn get_option_by_id(
     id: i64,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Option<MealOption>> {
-    MealOptionRepository::get_by_id(pool.inner(), id)
+    get_option_by_id_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `get_option_by_id` (for the web harness and tests).
+pub async fn get_option_by_id_inner(pool: &SqlitePool, id: i64) -> ApiResult<Option<MealOption>> {
+    MealOptionRepository::get_by_id(pool, id)
         .await
         .map_err(Into::into)
 }
@@ -32,7 +42,15 @@ pub async fn get_option_with_tags(
     id: i64,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Option<MealOptionWithTags>> {
-    MealOptionRepository::get_with_tags(pool.inner(), id)
+    get_option_with_tags_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `get_option_with_tags` (for the web harness and tests).
+pub async fn get_option_with_tags_inner(
+    pool: &SqlitePool,
+    id: i64,
+) -> ApiResult<Option<MealOptionWithTags>> {
+    MealOptionRepository::get_with_tags(pool, id)
         .await
         .map_err(Into::into)
 }
@@ -43,7 +61,15 @@ pub async fn get_options_by_template(
     template_id: i64,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealOption>> {
-    MealOptionRepository::get_by_template_id(pool.inner(), template_id)
+    get_options_by_template_inner(pool.inner(), template_id).await
+}
+
+/// Non-Tauri version of `get_options_by_template` (for the web harness and tests).
+pub async fn get_options_by_template_inner(
+    pool: &SqlitePool,
+    template_id: i64,
+) -> ApiResult<Vec<MealOption>> {
+    MealOptionRepository::get_by_template_id(pool, template_id)
         .await
         .map_err(Into::into)
 }
@@ -54,7 +80,15 @@ pub async fn get_options_by_template_with_tags(
     template_id: i64,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealOptionWithTags>> {
-    MealOptionRepository::get_by_template_with_tags(pool.inner(), template_id)
+    get_options_by_template_with_tags_inner(pool.inner(), template_id).await
+}
+
+/// Non-Tauri version of `get_options_by_template_with_tags` (for the web harness and tests).
+pub async fn get_options_by_template_with_tags_inner(
+    pool: &SqlitePool,
+    template_id: i64,
+) -> ApiResult<Vec<MealOptionWithTags>> {
+    MealOptionRepository::get_by_template_with_tags(pool, template_id)
         .await
         .map_err(Into::into)
 }
@@ -65,7 +99,12 @@ pub async fn search_options(
     query: String,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<Vec<MealOption>> {
-    MealOptionRepository::search(pool.inner(), &query)
+    search_options_inner(pool.inner(), query).await
+}
+
+/// Non-Tauri version of `search_options` (for the web harness and tests).
+pub async fn search_options_inner(pool: &SqlitePool, query: String) -> ApiResult<Vec<MealOption>> {
+    MealOptionRepository::search(pool, &query)
         .await
         .map_err(Into::into)
 }
@@ -76,7 +115,15 @@ pub async fn create_option(
     option: CreateMealOption,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<MealOption> {
-    MealOptionRepository::create(pool.inner(), option)
+    create_option_inner(pool.inner(), option).await
+}
+
+/// Non-Tauri version of `create_option` (for the web harness and tests).
+pub async fn create_option_inner(
+    pool: &SqlitePool,
+    option: CreateMealOption,
+) -> ApiResult<MealOption> {
+    MealOptionRepository::create(pool, option)
         .await
         .map_err(Into::into)
 }
@@ -88,7 +135,16 @@ pub async fn update_option(
     updates: UpdateMealOption,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<MealOption> {
-    MealOptionRepository::update(pool.inner(), id, updates)
+    update_option_inner(pool.inner(), id, updates).await
+}
+
+/// Non-Tauri version of `update_option` (for the web harness and tests).
+pub async fn update_option_inner(
+    pool: &SqlitePool,
+    id: i64,
+    updates: UpdateMealOption,
+) -> ApiResult<MealOption> {
+    MealOptionRepository::update(pool, id, updates)
         .await
         .map_err(Into::into)
 }
@@ -96,7 +152,12 @@ pub async fn update_option(
 /// Delete a meal option
 #[tauri::command]
 pub async fn delete_option(id: i64, pool: State<'_, SqlitePool>) -> ApiResult<()> {
-    MealOptionRepository::delete(pool.inner(), id)
+    delete_option_inner(pool.inner(), id).await
+}
+
+/// Non-Tauri version of `delete_option` (for the web harness and tests).
+pub async fn delete_option_inner(pool: &SqlitePool, id: i64) -> ApiResult<()> {
+    MealOptionRepository::delete(pool, id)
         .await
         .map_err(Into::into)
 }
@@ -108,7 +169,16 @@ pub async fn add_tags_to_option(
     tag_ids: Vec<i64>,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<()> {
-    MealOptionRepository::add_tags(pool.inner(), option_id, tag_ids)
+    add_tags_to_option_inner(pool.inner(), option_id, tag_ids).await
+}
+
+/// Non-Tauri version of `add_tags_to_option` (for the web harness and tests).
+pub async fn add_tags_to_option_inner(
+    pool: &SqlitePool,
+    option_id: i64,
+    tag_ids: Vec<i64>,
+) -> ApiResult<()> {
+    MealOptionRepository::add_tags(pool, option_id, tag_ids)
         .await
         .map_err(Into::into)
 }
@@ -120,7 +190,16 @@ pub async fn remove_tags_from_option(
     tag_ids: Vec<i64>,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<()> {
-    MealOptionRepository::remove_tags(pool.inner(), option_id, tag_ids)
+    remove_tags_from_option_inner(pool.inner(), option_id, tag_ids).await
+}
+
+/// Non-Tauri version of `remove_tags_from_option` (for the web harness and tests).
+pub async fn remove_tags_from_option_inner(
+    pool: &SqlitePool,
+    option_id: i64,
+    tag_ids: Vec<i64>,
+) -> ApiResult<()> {
+    MealOptionRepository::remove_tags(pool, option_id, tag_ids)
         .await
         .map_err(Into::into)
 }
@@ -132,7 +211,16 @@ pub async fn set_option_tags(
     tag_ids: Vec<i64>,
     pool: State<'_, SqlitePool>,
 ) -> ApiResult<()> {
-    MealOptionRepository::set_tags(pool.inner(), option_id, tag_ids)
+    set_option_tags_inner(pool.inner(), option_id, tag_ids).await
+}
+
+/// Non-Tauri version of `set_option_tags` (for the web harness and tests).
+pub async fn set_option_tags_inner(
+    pool: &SqlitePool,
+    option_id: i64,
+    tag_ids: Vec<i64>,
+) -> ApiResult<()> {
+    MealOptionRepository::set_tags(pool, option_id, tag_ids)
         .await
         .map_err(Into::into)
 }
