@@ -378,6 +378,19 @@ describe("WeeklyView", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders the charts section below the week summary", async () => {
+    mockWeekWithEntry();
+    render(<WeeklyView />);
+
+    expect(await screen.findByText("Charts")).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: /Meals per day/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: /Location distribution/ })
+    ).toBeInTheDocument();
+  });
+
   it("renders multiple entries in the same date/slot cell", async () => {
     // Copilot review (round 2): the DB allows several entries per date/slot;
     // a per-cell Map would silently hide every but the last one.

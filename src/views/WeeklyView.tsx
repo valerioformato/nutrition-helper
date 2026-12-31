@@ -18,6 +18,7 @@ import {
   toDateString,
 } from "../lib/utils";
 import { CopyWeekControl } from "./CopyWeekControl";
+import { WeeklyCharts } from "./WeeklyCharts";
 import { WeeklyStatsPanel } from "./WeeklyStatsPanel";
 
 /** Entry with full meal details (same shape DailyView uses). */
@@ -356,6 +357,7 @@ export function WeeklyView() {
             </div>
 
             <WeeklyStatsPanel week={week} entries={weekEntries} />
+            <WeeklyCharts week={week} entries={weekEntries} />
           </>
         )}
       </div>
