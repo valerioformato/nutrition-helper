@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ExportDialog } from "./components/ExportDialog";
 import { DailyView } from "./views/DailyView";
 import { TemplatesView } from "./views/TemplatesView";
 import { WeeklyView } from "./views/WeeklyView";
@@ -7,6 +8,7 @@ type View = "daily" | "weekly" | "templates";
 
 function App() {
   const [currentView, setCurrentView] = useState<View>("daily");
+  const [exportOpen, setExportOpen] = useState(false);
 
   return (
     <div>
@@ -43,8 +45,16 @@ function App() {
           >
             📋 Templates Manager
           </button>
+          <button
+            onClick={() => setExportOpen(true)}
+            className="ml-auto px-4 py-2 rounded-md bg-gray-700 hover:bg-gray-600 transition-colors"
+          >
+            ⬇️ Export
+          </button>
         </div>
       </nav>
+
+      <ExportDialog isOpen={exportOpen} onClose={() => setExportOpen(false)} />
 
       {/* View Content */}
       {currentView === "daily" && <DailyView />}
