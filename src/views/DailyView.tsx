@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { MealCard } from "../components/meals/MealCard";
+import { MealDetailEditor } from "../components/meals/MealDetailEditor";
 import { MealSlot } from "../components/meals/MealSlot";
 import { MealWizardModal } from "../components/meals/MealWizardModal";
 import { getEntriesByDate, getOptionById, getTemplateById } from "../lib/api";
@@ -25,6 +26,9 @@ export function DailyView() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [wizardModalOpen, setWizardModalOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<SlotType | null>(null);
+  const [editingEntry, setEditingEntry] = useState<EntryWithDetails | null>(
+    null
+  );
   
   // Entries data
   const [entries, setEntries] = useState<Map<SlotType, EntryWithDetails>>(
@@ -246,13 +250,8 @@ export function DailyView() {
                       : undefined
                   }
                   onClick={
-                    !isEmpty
-                      ? () => {
-                          console.log(
-                            `Edit meal in ${getSlotDisplayName(slot)}`
-                          );
-                          // TODO: Open meal detail editor (Phase 4)
-                        }
+                    !isEmpty && entryWithDetails
+                      ? () => setEditingEntry(entryWithDetails)
                       : undefined
                   }
                 >
@@ -287,6 +286,22 @@ export function DailyView() {
             // Close wizard and reset state
             setWizardModalOpen(false);
             setSelectedSlot(null);
+          }}
+        />
+      )}
+
+      {/* Meal Detail Editor - edit or delete an existing entry (Phase 4) */}
+      {editingEntry && (
+        <MealDetailEditor
+          onClose={() => setEditingEntry(null)}
+          entry={editingEntry.entry}
+          option={editingEntry.option}
+          template={editingEntry.template}
+          slotName={getSlotDisplayName(editingEntry.entry.slot_type)}
+          onSuccess={() => {
+            // Refresh entries and close the editor
+            setEditingEntry(null);
+            loadEntries();
           }}
         />
       )}
