@@ -5,15 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getAllTags,
   getAllTemplates,
-  getWeeklyTagUsage,
+  getOptionsByTemplateWithTags,
 } from "../lib/api";
 import {
   LocationType,
+  MealOptionWithTags,
   MealTemplate,
   SlotType,
   Tag,
   TagCategory,
-  WeeklyTagUsage,
 } from "../lib/types";
 import type { EntryWithDetails } from "./WeeklyView";
 import { WeeklyStatsPanel } from "./WeeklyStatsPanel";
@@ -21,12 +21,12 @@ import { WeeklyStatsPanel } from "./WeeklyStatsPanel";
 vi.mock("../lib/api", () => ({
   getAllTags: vi.fn(),
   getAllTemplates: vi.fn(),
-  getWeeklyTagUsage: vi.fn(),
+  getOptionsByTemplateWithTags: vi.fn(),
 }));
 
 const mockedTags = vi.mocked(getAllTags);
 const mockedTemplates = vi.mocked(getAllTemplates);
-const mockedTagUsage = vi.mocked(getWeeklyTagUsage);
+const mockedOptionsWithTags = vi.mocked(getOptionsByTemplateWithTags);
 
 const TS = "2026-12-28T08:00:00Z";
 const WEEK = "2026-53";
@@ -94,23 +94,37 @@ function makeItem(opts: {
   };
 }
 
-function usage(tagId: number, count: number): WeeklyTagUsage {
-  return { tag_id: tagId, tag_name: `tag-${tagId}`, week: WEEK, usage_count: count };
+function optWithTags(
+  id: number,
+  templateId: number,
+  tags: number[]
+): MealOptionWithTags {
+  return {
+    id,
+    template_id: templateId,
+    name: `option-${id}`,
+    description: null,
+    nutritional_notes: null,
+    created_at: TS,
+    updated_at: TS,
+    tags,
+  };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockedTags.mockResolvedValue([]);
   mockedTemplates.mockResolvedValue([]);
-  mockedTagUsage.mockResolvedValue(null);
+  mockedOptionsWithTags.mockResolvedValue([]);
 });
 
 describe("WeeklyStatsPanel", () => {
   it("shows planning totals and variety for the week", async () => {
     mockedTags.mockResolvedValue([makeTag({ id: 1 })]);
-    mockedTagUsage.mockImplementation(async (id: number) =>
-      id === 1 ? usage(1, 1) : null
-    );
+    mockedOptionsWithTags.mockResolvedValue([
+      optWithTags(7, 10, [1]),
+      optWithTags(8, 10, []),
+    ]);
     const entries = [
       makeItem({ optionId: 7, templateId: 10, completed: true }),
       makeItem({ optionId: 8, templateId: 10 }),
@@ -125,6 +139,29 @@ describe("WeeklyStatsPanel", () => {
     expect(screen.getByText(/1 ingredient tag/)).toBeInTheDocument();
   });
 
+  it("counts only ingredient-category tags in the variety metric", async () => {
+    mockedTags.mockResolvedValue([
+      makeTag({ id: 1, name: "pesce", display_name: "Pesce" }),
+      makeTag({
+        id: 2,
+        name: "vegetariano",
+        display_name: "Vegetariano",
+        category: TagCategory.Dietary,
+      }),
+    ]);
+    mockedOptionsWithTags.mockResolvedValue([optWithTags(7, 10, [1, 2])]);
+
+    render(
+      <WeeklyStatsPanel
+        week={WEEK}
+        entries={[makeItem({ optionId: 7, templateId: 10 })]}
+      />
+    );
+
+    // One ingredient + one dietary tag used, but only the ingredient counts.
+    expect(await screen.findByText(/1 ingredient tag/)).toBeInTheDocument();
+  });
+
   it("shows a friendly empty state for a week without meals", async () => {
     render(<WeeklyStatsPanel week={WEEK} entries={[]} />);
 
@@ -136,28 +173,25 @@ describe("WeeklyStatsPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("lists tag suggestions with over-limit rows first", async () => {
+  it("lists tag suggestions from planned meals, over-limit rows first", async () => {
     mockedTags.mockResolvedValue([
       makeTag({ id: 1, name: "pesce", display_name: "Pesce", weekly_suggestion: 2 }),
       makeTag({ id: 2, name: "uova", display_name: "Uova", weekly_suggestion: 1 }),
       makeTag({ id: 3, name: "pasta", display_name: "Pasta", weekly_suggestion: null }),
     ]);
-    mockedTagUsage.mockImplementation(async (id: number) => {
-      if (id === 1) {
-        return usage(1, 1);
-      }
-      if (id === 2) {
-        return usage(2, 2);
-      }
-      return null;
-    });
+    mockedOptionsWithTags.mockResolvedValue([
+      optWithTags(7, 10, [1]),
+      optWithTags(8, 10, [2]),
+    ]);
+    // Planned (not yet completed) meals must count toward the suggestions:
+    // one pesce meal, two uova meals.
+    const entries = [
+      makeItem({ optionId: 7, templateId: 10 }),
+      makeItem({ optionId: 8, templateId: 10 }),
+      makeItem({ optionId: 8, templateId: 10, date: "2026-12-30" }),
+    ];
 
-    render(
-      <WeeklyStatsPanel
-        week={WEEK}
-        entries={[makeItem({ optionId: 7, templateId: 10 })]}
-      />
-    );
+    render(<WeeklyStatsPanel week={WEEK} entries={entries} />);
 
     const section = await screen.findByLabelText("Weekly suggestions");
     const rows = within(section).getAllByRole("listitem");
@@ -206,7 +240,6 @@ describe("WeeklyStatsPanel", () => {
     ).toBeInTheDocument();
 
     mockedTags.mockResolvedValue([makeTag({ id: 1 })]);
-    mockedTagUsage.mockResolvedValue(null);
     const user = userEvent.setup();
     await user.click(screen.getByText("Try again"));
 

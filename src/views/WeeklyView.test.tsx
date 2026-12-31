@@ -9,9 +9,9 @@ import {
   getAllTemplates,
   getEntriesByDateRange,
   getOptionById,
+  getOptionsByTemplateWithTags,
   getRecentEntries,
   getTemplateById,
-  getWeeklyTagUsage,
   getWeeklyUsage,
 } from "../lib/api";
 import {
@@ -36,8 +36,8 @@ vi.mock("../lib/api", () => ({
   getTemplateById: vi.fn(),
   getAllTags: vi.fn(),
   getAllTemplates: vi.fn(),
+  getOptionsByTemplateWithTags: vi.fn(),
   getRecentEntries: vi.fn(),
-  getWeeklyTagUsage: vi.fn(),
   getWeeklyUsage: vi.fn(),
   createEntry: vi.fn(),
 }));
@@ -48,8 +48,8 @@ const mockedTemplate = vi.mocked(getTemplateById);
 const mockedInvoke = vi.mocked(invoke);
 const mockedAllTags = vi.mocked(getAllTags);
 const mockedAllTemplates = vi.mocked(getAllTemplates);
+const mockedOptionsWithTags = vi.mocked(getOptionsByTemplateWithTags);
 const mockedRecentEntries = vi.mocked(getRecentEntries);
-const mockedTagUsage = vi.mocked(getWeeklyTagUsage);
 const mockedWeeklyUsage = vi.mocked(getWeeklyUsage);
 
 const TIMESTAMP = "2026-12-28T08:00:00Z";
@@ -114,8 +114,8 @@ beforeEach(() => {
   mockedTemplate.mockResolvedValue(makeTemplate());
   mockedAllTags.mockResolvedValue([]);
   mockedAllTemplates.mockResolvedValue([]);
+  mockedOptionsWithTags.mockResolvedValue([]);
   mockedRecentEntries.mockResolvedValue([]);
-  mockedTagUsage.mockResolvedValue(null);
   mockedWeeklyUsage.mockResolvedValue(null);
 });
 
