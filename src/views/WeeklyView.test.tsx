@@ -286,6 +286,38 @@ describe("WeeklyView", () => {
       )
     ).toBeInTheDocument();
   });
+
+  it("renders multiple entries in the same date/slot cell", async () => {
+    // Copilot review (round 2): the DB allows several entries per date/slot;
+    // a per-cell Map would silently hide every but the last one.
+    const tuesday = toDateString(getWeekDates(getCurrentWeek())[1]);
+    mockedRange.mockResolvedValue([
+      makeEntry({ id: 1, date: tuesday, meal_option_id: 7 }),
+      makeEntry({
+        id: 2,
+        date: tuesday,
+        meal_option_id: 8,
+        completed: false,
+      }),
+    ]);
+    mockedOption.mockImplementation(async (id: number) =>
+      id === 7
+        ? makeOption()
+        : makeOption({ id: 8, name: "insalata", template_id: 3 })
+    );
+    mockedTemplate.mockResolvedValue(makeTemplate());
+
+    render(<WeeklyView />);
+
+    // Both meals are visible…
+    expect(await screen.findByText(/frittata/)).toBeInTheDocument();
+    expect(screen.getByText(/insalata/)).toBeInTheDocument();
+
+    // …and each opens its own editor.
+    const user = userEvent.setup();
+    await user.click(screen.getByText(/insalata/));
+    expect(await screen.findByText("Edit Meal")).toBeInTheDocument();
+  });
 });
 
 describe("MealSelectionModal weekly-usage week scoping", () => {

@@ -53,7 +53,7 @@ export function WeeklyView() {
     null
   );
   const [entriesBySlot, setEntriesBySlot] = useState<
-    Map<string, EntryWithDetails>
+    Map<string, EntryWithDetails[]>
   >(new Map());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,9 +102,17 @@ export function WeeklyView() {
         return; // a newer request superseded this one — drop stale results
       }
 
-      const map = new Map<string, EntryWithDetails>();
+      const map = new Map<string, EntryWithDetails[]>();
       for (const item of withDetails) {
-        map.set(cellKey(item.entry.date, item.entry.slot_type), item);
+        // The DB allows multiple entries per date/slot — keep them all
+        // (a Map keyed by cell would silently hide every but the last).
+        const key = cellKey(item.entry.date, item.entry.slot_type);
+        const bucket = map.get(key);
+        if (bucket) {
+          bucket.push(item);
+        } else {
+          map.set(key, [item]);
+        }
       }
       setEntriesBySlot(map);
     } catch (err) {
@@ -262,29 +270,37 @@ export function WeeklyView() {
                   </div>
                   {weekDates.map((d) => {
                     const dateStr = toDateString(d);
-                    const item = entriesBySlot.get(cellKey(dateStr, slot));
-                    return item ? (
-                      <button
+                    const items =
+                      entriesBySlot.get(cellKey(dateStr, slot)) ?? [];
+                    return items.length > 0 ? (
+                      <div
                         key={dateStr}
-                        onClick={() => setEditingEntry(item)}
-                        className="p-2 border-b border-l border-gray-200 text-left hover:bg-blue-50 transition-colors"
-                        aria-label={`${item.option.name} (${item.template.name}), ${getSlotDisplayName(
-                          slot
-                        )} on ${dateStr}${
-                          item.entry.completed ? " (completed)" : ""
-                        }`}
-                        title={`${item.option.name} — ${item.template.name}${
-                          item.entry.completed ? " (completed)" : ""
-                        }`}
+                        className="border-b border-l border-gray-200 flex flex-col divide-y divide-gray-100"
                       >
-                        <div className="text-sm font-medium text-gray-900 truncate">
-                          {item.entry.completed ? "✓ " : ""}
-                          {item.option.name}
-                        </div>
-                        <div className="text-xs text-gray-500 truncate">
-                          {item.template.name}
-                        </div>
-                      </button>
+                        {items.map((item) => (
+                          <button
+                            key={item.entry.id}
+                            onClick={() => setEditingEntry(item)}
+                            className="p-2 text-left hover:bg-blue-50 transition-colors"
+                            aria-label={`${item.option.name} (${item.template.name}), ${getSlotDisplayName(
+                              slot
+                            )} on ${dateStr}${
+                              item.entry.completed ? " (completed)" : ""
+                            }`}
+                            title={`${item.option.name} — ${item.template.name}${
+                              item.entry.completed ? " (completed)" : ""
+                            }`}
+                          >
+                            <div className="text-sm font-medium text-gray-900 truncate">
+                              {item.entry.completed ? "✓ " : ""}
+                              {item.option.name}
+                            </div>
+                            <div className="text-xs text-gray-500 truncate">
+                              {item.template.name}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
                     ) : (
                       <button
                         key={dateStr}
