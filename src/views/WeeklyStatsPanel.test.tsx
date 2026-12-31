@@ -226,6 +226,92 @@ describe("WeeklyStatsPanel", () => {
     expect(rows[0]).toHaveTextContent("2/3");
   });
 
+  it("counts meals toward ancestor tags (pasta_integrale -> pasta)", async () => {
+    // DEVELOPMENT_PLAN.md: a meal tagged pasta_integrale counts toward
+    // "Pasta" as well as toward "Pasta Integrale".
+    mockedTags.mockResolvedValue([
+      makeTag({ id: 1, name: "pasta", display_name: "Pasta", weekly_suggestion: 3 }),
+      makeTag({
+        id: 2,
+        name: "pasta_integrale",
+        display_name: "Pasta Integrale",
+        weekly_suggestion: 2,
+        parent_tag_id: 1,
+      }),
+    ]);
+    mockedOptionsWithTags.mockResolvedValue([optWithTags(7, 10, [2])]);
+
+    render(
+      <WeeklyStatsPanel
+        week={WEEK}
+        entries={[makeItem({ optionId: 7, templateId: 10 })]}
+      />
+    );
+
+    const section = await screen.findByLabelText("Weekly suggestions");
+    const rows = within(section).getAllByRole("listitem");
+
+    expect(rows).toHaveLength(2);
+    // Both statuses are "under" with equal usage, so rows sort by name.
+    expect(rows[0]).toHaveTextContent("Pasta");
+    expect(rows[0]).toHaveTextContent("1/3");
+    expect(rows[1]).toHaveTextContent("Pasta Integrale");
+    expect(rows[1]).toHaveTextContent("1/2");
+  });
+
+  it("does not double-count when both parent and child tags are assigned", async () => {
+    mockedTags.mockResolvedValue([
+      makeTag({ id: 1, name: "pasta", display_name: "Pasta", weekly_suggestion: 3 }),
+      makeTag({
+        id: 2,
+        name: "pasta_integrale",
+        display_name: "Pasta Integrale",
+        weekly_suggestion: 2,
+        parent_tag_id: 1,
+      }),
+    ]);
+    // One entry explicitly tagged with BOTH parent and child.
+    mockedOptionsWithTags.mockResolvedValue([optWithTags(7, 10, [1, 2])]);
+
+    render(
+      <WeeklyStatsPanel
+        week={WEEK}
+        entries={[makeItem({ optionId: 7, templateId: 10 })]}
+      />
+    );
+
+    const section = await screen.findByLabelText("Weekly suggestions");
+    const rows = within(section).getAllByRole("listitem");
+
+    expect(rows[0]).toHaveTextContent("Pasta");
+    expect(rows[0]).toHaveTextContent("1/3"); // not 2/3
+    expect(rows[1]).toHaveTextContent("Pasta Integrale");
+    expect(rows[1]).toHaveTextContent("1/2");
+  });
+
+  it("renders separate rows for same-named templates with different ids", async () => {
+    // Template names are not unique; rows must be keyed by id so React
+    // reconciles them separately.
+    mockedTemplates.mockResolvedValue([
+      makeTemplate({ id: 10, name: "Special", weekly_limit: 3 }),
+      makeTemplate({ id: 11, name: "Special", weekly_limit: 1 }),
+    ]);
+    const entries = [
+      makeItem({ optionId: 7, templateId: 10, templateName: "Special" }),
+      makeItem({ optionId: 8, templateId: 11, templateName: "Special" }),
+    ];
+
+    render(<WeeklyStatsPanel week={WEEK} entries={entries} />);
+
+    const section = await screen.findByLabelText("Limit usage");
+    const rows = within(section).getAllByRole("listitem");
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Special");
+    expect(rows[0]).toHaveTextContent("1/1");
+    expect(rows[1]).toHaveTextContent("1/3");
+  });
+
   it("shows an error state and retries on demand", async () => {
     mockedTags.mockRejectedValue(new Error("db offline"));
     render(

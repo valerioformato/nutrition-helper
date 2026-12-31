@@ -23,6 +23,7 @@ interface TagRow {
 }
 
 interface TemplateRow {
+  templateId: number;
   templateName: string;
   usage: number;
   limit: number;
@@ -34,6 +35,29 @@ function statusOf(usage: number, limit: number): "under" | "at" | "over" {
     return "over";
   }
   return usage === limit ? "at" : "under";
+}
+
+/**
+ * The tag itself plus every ancestor via `parent_tag_id` (cycle-safe).
+ * Per DEVELOPMENT_PLAN.md, a meal tagged with a child counts toward the
+ * child AND each ancestor (pasta_integrale counts toward "Pasta" too).
+ */
+function tagAncestorChain(
+  tagId: number,
+  tagsById: Map<number, Tag>
+): number[] {
+  const chain: number[] = [];
+  const seen = new Set<number>();
+  let current = tagsById.get(tagId);
+  while (current !== undefined && !seen.has(current.id)) {
+    seen.add(current.id);
+    chain.push(current.id);
+    current =
+      current.parent_tag_id !== null
+        ? tagsById.get(current.parent_tag_id)
+        : undefined;
+  }
+  return chain;
 }
 
 const STATUS_TEXT: Record<"under" | "at" | "over", string> = {
@@ -158,9 +182,20 @@ export function WeeklyStatsPanel({ week, entries }: WeeklyStatsPanelProps) {
 
   // Tag usage counted from the week's entries the same way, so the
   // suggestions section agrees with the overview and limit sections.
+  // Per DEVELOPMENT_PLAN.md a meal counts toward its directly assigned
+  // tags AND their ancestors (pasta_integrale -> pasta); each unique tag
+  // is counted once per entry, so assigning both parent and child does
+  // not double-count.
+  const tagsById = new Map(tags.map((t) => [t.id, t]));
   const usageByTag = new Map<number, number>();
   for (const e of entries) {
+    const counted = new Set<number>();
     for (const tagId of tagsByOption.get(e.option.id) ?? []) {
+      for (const ancestor of tagAncestorChain(tagId, tagsById)) {
+        counted.add(ancestor);
+      }
+    }
+    for (const tagId of counted) {
       usageByTag.set(tagId, (usageByTag.get(tagId) ?? 0) + 1);
     }
   }
@@ -191,6 +226,7 @@ export function WeeklyStatsPanel({ week, entries }: WeeklyStatsPanelProps) {
       continue; // only templates with a hard weekly_limit are listed
     }
     templateRows.push({
+      templateId: tid,
       templateName: limitInfo.name,
       usage: count,
       limit: limitInfo.limit,
@@ -297,20 +333,25 @@ export function WeeklyStatsPanel({ week, entries }: WeeklyStatsPanelProps) {
               </p>
             ) : (
               <ul className="mt-2 space-y-1 text-sm">
-                {templateRows.map(({ templateName, usage, limit, status }) => (
-                  <li
-                    key={templateName}
-                    className="flex justify-between gap-2"
-                  >
-                    <span className="text-gray-800 truncate" title={templateName}>
-                      {templateName}
-                    </span>
-                    <span className={STATUS_CLASS[status]}>
-                      {usage}/{limit}
-                      <span className="sr-only"> {STATUS_TEXT[status]}</span>
-                    </span>
-                  </li>
-                ))}
+                {templateRows.map(
+                  ({ templateId, templateName, usage, limit, status }) => (
+                    <li
+                      key={templateId}
+                      className="flex justify-between gap-2"
+                    >
+                      <span
+                        className="text-gray-800 truncate"
+                        title={templateName}
+                      >
+                        {templateName}
+                      </span>
+                      <span className={STATUS_CLASS[status]}>
+                        {usage}/{limit}
+                        <span className="sr-only"> {STATUS_TEXT[status]}</span>
+                      </span>
+                    </li>
+                  )
+                )}
               </ul>
             )}
           </section>
