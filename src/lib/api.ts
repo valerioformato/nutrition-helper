@@ -19,6 +19,7 @@ import type {
     UpdateMealOption,
     UpdateMealTemplate,
     UpdateTag,
+    ValidationWarning,
     WeeklyTagUsage,
     WeeklyUsage,
 } from "./types";
@@ -532,14 +533,21 @@ export async function getWeeklyTagUsage(
 }
 
 /**
- * Create a new meal entry
+ * Create a new meal entry.
+ * The backend command also returns non-blocking validation warnings
+ * (tag suggestions, high frequency) alongside the created entry.
  */
-export async function createEntry(entry: CreateMealEntry): Promise<MealEntry> {
-  const result = await invoke<MealEntry>("create_entry", { entry });
-  if (isApiError(result)) {
-    throw new Error(result.message);
-  }
-  return result;
+export async function createEntry(
+    entry: CreateMealEntry
+): Promise<{ entry: MealEntry; warnings: ValidationWarning[] }> {
+    const result = await invoke<[MealEntry, ValidationWarning[]]>(
+        "create_entry",
+        { entry }
+    );
+    if (isApiError(result)) {
+        throw new Error(result.message);
+    }
+    return { entry: result[0], warnings: result[1] };
 }
 
 /**

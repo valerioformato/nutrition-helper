@@ -17,6 +17,7 @@ import {
   shiftISOWeek,
   toDateString,
 } from "../lib/utils";
+import { CopyWeekControl } from "./CopyWeekControl";
 import { WeeklyStatsPanel } from "./WeeklyStatsPanel";
 
 /** Entry with full meal details (same shape DailyView uses). */
@@ -215,6 +216,15 @@ export function WeeklyView() {
                 />
               </svg>
             </button>
+          </div>
+
+          {/* Copy this week into the next week (Phase 6, PR C) */}
+          <div className="mt-3 flex justify-end">
+            <CopyWeekControl
+              week={week}
+              entries={weekEntries}
+              onCopied={setWeek}
+            />
           </div>
         </div>
 

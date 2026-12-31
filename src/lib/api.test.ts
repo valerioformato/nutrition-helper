@@ -5,6 +5,7 @@ import {
     LocationType,
     SlotType,
     TagCategory,
+    WarningType,
     type MealEntry,
     type MealOption,
     type MealTemplate,
@@ -300,12 +301,44 @@ describe("Entry API", () => {
       updated_at: "2024-01-15T12:00:00Z",
     };
 
-    vi.mocked(invoke).mockResolvedValue(createdEntry);
+    vi.mocked(invoke).mockResolvedValue([createdEntry, []]);
 
     const result = await api.createEntry(newEntry);
 
     expect(invoke).toHaveBeenCalledWith("create_entry", { entry: newEntry });
-    expect(result).toEqual(createdEntry);
+    // The backend command returns (entry, warnings); the wrapper unpacks it.
+    expect(result).toEqual({ entry: createdEntry, warnings: [] });
+  });
+
+  it("should surface validation warnings from createEntry", async () => {
+    const newEntry = {
+      meal_option_id: 10,
+      date: "2024-01-15",
+      slot_type: SlotType.Lunch,
+      location: LocationType.Office,
+    };
+    const createdEntry: MealEntry = {
+      id: 2,
+      ...newEntry,
+      completed: false,
+      servings: 1,
+      notes: null,
+      created_at: "2024-01-15T12:00:00Z",
+      updated_at: "2024-01-15T12:00:00Z",
+    };
+    const warnings = [
+      {
+        message: "Fish suggestion is 2 per week",
+        warning_type: WarningType.TagSuggestion,
+      },
+    ];
+
+    vi.mocked(invoke).mockResolvedValue([createdEntry, warnings]);
+
+    const result = await api.createEntry(newEntry);
+
+    expect(result.entry).toEqual(createdEntry);
+    expect(result.warnings).toEqual(warnings);
   });
 
   it("should validate an entry", async () => {

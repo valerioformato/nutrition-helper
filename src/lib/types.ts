@@ -247,6 +247,24 @@ export interface WeeklyTagUsage {
   usage_count: number;
 }
 
+/**
+ * Non-blocking validation warning categories
+ * Matches Rust: WarningType (serde unit variants)
+ */
+export enum WarningType {
+  TagSuggestion = "TagSuggestion",
+  HighFrequency = "HighFrequency",
+}
+
+/**
+ * Validation warning returned alongside created/updated entries
+ * Matches Rust: ValidationWarning
+ */
+export interface ValidationWarning {
+  message: string;
+  warning_type: WarningType;
+}
+
 // ============================================================================
 // API ERROR TYPES
 // ============================================================================
