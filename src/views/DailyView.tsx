@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MealCard } from "../components/meals/MealCard";
 import { MealDetailEditor } from "../components/meals/MealDetailEditor";
 import { MealSlot } from "../components/meals/MealSlot";
@@ -32,12 +32,21 @@ export function DailyView() {
     null
   );
   
-  // Entries data
-  const [entries, setEntries] = useState<Map<SlotType, EntryWithDetails>>(
+  // Entries data. A slot can hold MULTIPLE entries (the DB allows several
+  // entries per date/slot) — a single entry per slot silently hid every
+  // but the last one, the same bug class as the weekly-grid duplicate bug.
+  const [entries, setEntries] = useState<Map<SlotType, EntryWithDetails[]>>(
     new Map()
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The currently displayed day. loadEntries checks against this so a late
+  // callback (e.g. an editor save's onSuccess) cannot reload a superseded
+  // day under the new header — "current date wins", not "latest call wins"
+  // (a late call takes a fresh load id, which a load-id guard cannot catch).
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
 
   // Fetch entries when date changes
   useEffect(() => {
@@ -45,45 +54,60 @@ export function DailyView() {
   }, [selectedDate]);
 
   const loadEntries = async () => {
-    setLoading(true);
-    setError(null);
+    const dateStr = toDateString(selectedDate);
+    // Only this call's day may touch the view. A late call from a superseded
+    // day (e.g. an editor save's onSuccess after the user navigated away)
+    // must not set/clear loading, error, or entries for the current day.
+    const isCurrent = () => toDateString(selectedDateRef.current) === dateStr;
+    if (isCurrent()) {
+      setLoading(true);
+      setError(null);
+    }
     try {
-      const dateStr = toDateString(selectedDate);
       const dayEntries = await getEntriesByDate(dateStr);
 
-      // Fetch full details for each entry
-      const entriesMap = new Map<SlotType, EntryWithDetails>();
-      
+      // Fetch full details for each entry. A failed lookup FAILS THE WHOLE
+      // LOAD on purpose (same decision as the weekly grid): silently
+      // skipping an entry would hide an existing meal from the user.
+      const entriesMap = new Map<SlotType, EntryWithDetails[]>();
+
       for (const entry of dayEntries) {
-        try {
-          const option = await getOptionById(entry.meal_option_id);
-          if (!option) {
-            console.error(`Option not found for entry ${entry.id}`);
-            continue;
-          }
-          
-          const template = await getTemplateById(option.template_id);
-          if (!template) {
-            console.error(`Template not found for option ${option.id}`);
-            continue;
-          }
-          
-          entriesMap.set(entry.slot_type, {
-            entry,
-            option,
-            template,
-          });
-        } catch (err) {
-          console.error(`Failed to load details for entry ${entry.id}:`, err);
+        const option = await getOptionById(entry.meal_option_id);
+        if (!option) {
+          throw new Error(
+            `Meal details unavailable for entry ${entry.id} (option missing)`
+          );
+        }
+
+        const template = await getTemplateById(option.template_id);
+        if (!template) {
+          throw new Error(
+            `Meal details unavailable for entry ${entry.id} (template missing)`
+          );
+        }
+
+        const bucket = entriesMap.get(entry.slot_type);
+        if (bucket) {
+          bucket.push({ entry, option, template });
+        } else {
+          entriesMap.set(entry.slot_type, [{ entry, option, template }]);
         }
       }
 
+      if (!isCurrent()) {
+        return; // the user moved to another day — that day's load owns the screen
+      }
       setEntries(entriesMap);
     } catch (err) {
+      if (!isCurrent()) {
+        return; // don't clobber the current day's state with a stale failure
+      }
       console.error("Failed to load entries:", err);
       setError("Failed to load meals. Please try again.");
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        setLoading(false);
+      }
     }
   };
 
@@ -228,8 +252,8 @@ export function DailyView() {
           {!loading &&
             !error &&
             slots.map((slot) => {
-              const entryWithDetails = entries.get(slot);
-              const isEmpty = !entryWithDetails;
+              const items = entries.get(slot) ?? [];
+              const isEmpty = items.length === 0;
 
               return (
                 <MealSlot
@@ -246,18 +270,22 @@ export function DailyView() {
                       : undefined
                   }
                   onClick={
-                    !isEmpty && entryWithDetails
-                      ? () => setEditingEntry(entryWithDetails)
+                    // With several entries there is no single "the entry" —
+                    // each card carries its own click target instead.
+                    items.length === 1
+                      ? () => setEditingEntry(items[0])
                       : undefined
                   }
                 >
-                  {entryWithDetails && (
+                  {items.map((item) => (
                     <MealCard
-                      entry={entryWithDetails.entry}
-                      option={entryWithDetails.option}
-                      template={entryWithDetails.template}
+                      key={item.entry.id}
+                      entry={item.entry}
+                      option={item.option}
+                      template={item.template}
+                      onClick={() => setEditingEntry(item)}
                     />
-                  )}
+                  ))}
                 </MealSlot>
               );
             })}
