@@ -129,11 +129,11 @@ describe("DailyView", () => {
     mockDetails(items);
     render(<DailyView />);
 
-    await user.click(await screen.findByText("option-7"));
+    await user.click(await screen.findByText("option-9"));
 
     expect(await screen.findByText("Edit Meal")).toBeInTheDocument();
     // The editor identifies the clicked entry (option · slot · date).
-    expect(screen.getByText(/option-7 · Lunch ·/)).toBeInTheDocument();
+    expect(screen.getByText(/option-9 · Lunch ·/)).toBeInTheDocument();
   });
 
   it("offers Add Meal on every empty slot", async () => {
