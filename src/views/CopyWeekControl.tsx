@@ -157,7 +157,11 @@ export function CopyWeekControl({
         </p>
         <button
           onClick={startCopy}
-          className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+          disabled={entries.length === 0}
+          title={
+            entries.length === 0 ? "No meals to copy" : undefined
+          }
+          className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
         >
           Copy {entries.length} {mealWord}
         </button>

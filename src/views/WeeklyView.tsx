@@ -65,9 +65,19 @@ export function WeeklyView() {
   // slower request overwrite the newer week's entries).
   const loadIdRef = useRef(0);
 
+  // The most recently rendered week. Callbacks captured by a superseded
+  // week's closure (e.g. the meal editor's onSuccess firing after the user
+  // navigated away) hold the old `week` — and a late call takes a FRESH
+  // loadId, so loadIdRef can't catch it. Cross-check against this ref.
+  const weekRef = useRef(week);
+  weekRef.current = week;
+
   const weekDates = getWeekDates(week);
 
   const loadEntries = useCallback(async () => {
+    if (week !== weekRef.current) {
+      return; // superseded week's callback — the current week's load owns state
+    }
     const loadId = ++loadIdRef.current;
     setLoading(true);
     setError(null);

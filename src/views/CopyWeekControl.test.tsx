@@ -218,6 +218,29 @@ describe("CopyWeekControl", () => {
     expect(mockedCreate).toHaveBeenCalledTimes(2);
   });
 
+  it("disables the confirm button if the entries vanish mid-confirm", async () => {
+    const user = userEvent.setup();
+    const item = makeItem({
+      entryId: 1,
+      optionId: 7,
+      templateId: 10,
+      date: "2026-12-28",
+    });
+    const { rerender } = render(
+      <CopyWeekControl week={WEEK} entries={[item]} onCopied={vi.fn()} />
+    );
+
+    await user.click(screen.getByText("📋 Copy to next week"));
+    // A background reload starts: the entries prop empties mid-confirm.
+    rerender(<CopyWeekControl week={WEEK} entries={[]} onCopied={vi.fn()} />);
+
+    const confirmButton = screen.getByText("Copy 0 meals");
+    expect(confirmButton).toBeDisabled();
+    // Clicking the disabled button is a no-op — nothing is written.
+    await user.click(confirmButton);
+    expect(mockedCreate).not.toHaveBeenCalled();
+  });
+
   it("resets when the user navigates to another week", async () => {
     const user = userEvent.setup();
     const entries = [
