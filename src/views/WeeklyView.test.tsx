@@ -11,6 +11,7 @@ import {
   getOptionById,
   getRecentEntries,
   getTemplateById,
+  getWeeklyTagUsage,
   getWeeklyUsage,
 } from "../lib/api";
 import {
@@ -36,6 +37,7 @@ vi.mock("../lib/api", () => ({
   getAllTags: vi.fn(),
   getAllTemplates: vi.fn(),
   getRecentEntries: vi.fn(),
+  getWeeklyTagUsage: vi.fn(),
   getWeeklyUsage: vi.fn(),
   createEntry: vi.fn(),
 }));
@@ -47,6 +49,7 @@ const mockedInvoke = vi.mocked(invoke);
 const mockedAllTags = vi.mocked(getAllTags);
 const mockedAllTemplates = vi.mocked(getAllTemplates);
 const mockedRecentEntries = vi.mocked(getRecentEntries);
+const mockedTagUsage = vi.mocked(getWeeklyTagUsage);
 const mockedWeeklyUsage = vi.mocked(getWeeklyUsage);
 
 const TIMESTAMP = "2026-12-28T08:00:00Z";
@@ -112,6 +115,7 @@ beforeEach(() => {
   mockedAllTags.mockResolvedValue([]);
   mockedAllTemplates.mockResolvedValue([]);
   mockedRecentEntries.mockResolvedValue([]);
+  mockedTagUsage.mockResolvedValue([]);
   mockedWeeklyUsage.mockResolvedValue(null);
 });
 
@@ -284,6 +288,17 @@ describe("WeeklyView", () => {
       await screen.findByLabelText(
         `frittata (Uova e verdura), Lunch on ${tuesday} (completed)`
       )
+    ).toBeInTheDocument();
+  });
+
+  it("renders the week summary panel below the grid", async () => {
+    mockWeekWithEntry();
+    render(<WeeklyView />);
+
+    expect(await screen.findByText("Week Summary")).toBeInTheDocument();
+    expect(screen.getByText("1 meal planned")).toBeInTheDocument();
+    expect(
+      screen.getByText("No limited meals used this week.")
     ).toBeInTheDocument();
   });
 
