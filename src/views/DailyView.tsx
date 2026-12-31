@@ -41,9 +41,12 @@ export function DailyView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Guards against stale loads: rapid day navigation can interleave fetches;
-  // only the latest loadEntries call may update state.
-  const loadIdRef = useRef(0);
+  // The currently displayed day. loadEntries checks against this so a late
+  // callback (e.g. an editor save's onSuccess) cannot reload a superseded
+  // day under the new header — "current date wins", not "latest call wins"
+  // (a late call takes a fresh load id, which a load-id guard cannot catch).
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
 
   // Fetch entries when date changes
   useEffect(() => {
@@ -51,11 +54,16 @@ export function DailyView() {
   }, [selectedDate]);
 
   const loadEntries = async () => {
-    const loadId = ++loadIdRef.current;
-    setLoading(true);
-    setError(null);
+    const dateStr = toDateString(selectedDate);
+    // Only this call's day may touch the view. A late call from a superseded
+    // day (e.g. an editor save's onSuccess after the user navigated away)
+    // must not set/clear loading, error, or entries for the current day.
+    const isCurrent = () => toDateString(selectedDateRef.current) === dateStr;
+    if (isCurrent()) {
+      setLoading(true);
+      setError(null);
+    }
     try {
-      const dateStr = toDateString(selectedDate);
       const dayEntries = await getEntriesByDate(dateStr);
 
       // Fetch full details for each entry. A failed lookup FAILS THE WHOLE
@@ -86,18 +94,18 @@ export function DailyView() {
         }
       }
 
-      if (loadId !== loadIdRef.current) {
-        return; // a newer request superseded this one — drop stale results
+      if (!isCurrent()) {
+        return; // the user moved to another day — that day's load owns the screen
       }
       setEntries(entriesMap);
     } catch (err) {
-      if (loadId !== loadIdRef.current) {
-        return; // superseded — don't clobber the newer request's state
+      if (!isCurrent()) {
+        return; // don't clobber the current day's state with a stale failure
       }
       console.error("Failed to load entries:", err);
       setError("Failed to load meals. Please try again.");
     } finally {
-      if (loadId === loadIdRef.current) {
+      if (isCurrent()) {
         setLoading(false);
       }
     }

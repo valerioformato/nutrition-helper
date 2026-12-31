@@ -6,6 +6,7 @@ import {
   getEntriesByDate,
   getOptionById,
   getTemplateById,
+  updateEntry,
 } from "../lib/api";
 import {
   LocationType,
@@ -36,6 +37,7 @@ vi.mock("../lib/api", () => ({
 const mockedRange = vi.mocked(getEntriesByDate);
 const mockedOption = vi.mocked(getOptionById);
 const mockedTemplate = vi.mocked(getTemplateById);
+const mockedUpdateEntry = vi.mocked(updateEntry);
 
 const TS = "2026-12-31T08:00:00Z";
 const TODAY = toDateString(new Date());
@@ -191,5 +193,49 @@ describe("DailyView", () => {
     });
 
     expect(screen.queryByText("option-7")).not.toBeInTheDocument();
+  });
+
+  it("drops a late editor reload triggered after the user changed day", async () => {
+    // Edge case from the Copilot agent review: an editor save is still in
+    // flight when the user closes the editor and navigates to another day;
+    // the save's onSuccess must not reload the old day under the new header.
+    const item = makeItem({ id: 1, optionId: 7, templateId: 3 });
+    mockedRange.mockImplementation((date: string) =>
+      Promise.resolve(date === TODAY ? [item.entry] : [])
+    );
+    mockDetails([item]);
+    let resolveSave!: (value: MealEntry) => void;
+    mockedUpdateEntry.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }) as unknown as Promise<MealEntry>
+    );
+
+    render(<DailyView />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("option-7")); // open the editor
+    await user.click(screen.getByRole("button", { name: "Save" })); // start the save
+
+    // Close the editor while the save is still running…
+    await user.keyboard("{Escape}");
+    // …and navigate to the next day.
+    await user.click(screen.getByLabelText("Next day"));
+    await waitFor(() => {
+      expect(mockedRange).toHaveBeenCalledTimes(2);
+    });
+
+    // The save resolves late; its onSuccess must not paint the old day…
+    act(() => {
+      resolveSave(item.entry);
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(screen.queryByText("option-7")).not.toBeInTheDocument();
+    // …and must not strand the view in a loading state either: the new
+    // (empty) day's slots are still on screen.
+    expect(screen.getAllByText("+ Add Meal")).toHaveLength(5);
   });
 });
