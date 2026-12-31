@@ -102,12 +102,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockedTags.mockResolvedValue([]);
   mockedTemplates.mockResolvedValue([]);
-  mockedTagUsage.mockResolvedValue([]);
+  mockedTagUsage.mockResolvedValue(null);
 });
 
 describe("WeeklyStatsPanel", () => {
   it("shows planning totals and variety for the week", async () => {
-    mockedTagUsage.mockResolvedValue([usage(1, 1)]);
+    mockedTags.mockResolvedValue([makeTag({ id: 1 })]);
+    mockedTagUsage.mockImplementation(async (id: number) =>
+      id === 1 ? usage(1, 1) : null
+    );
     const entries = [
       makeItem({ optionId: 7, templateId: 10, completed: true }),
       makeItem({ optionId: 8, templateId: 10 }),
@@ -139,7 +142,15 @@ describe("WeeklyStatsPanel", () => {
       makeTag({ id: 2, name: "uova", display_name: "Uova", weekly_suggestion: 1 }),
       makeTag({ id: 3, name: "pasta", display_name: "Pasta", weekly_suggestion: null }),
     ]);
-    mockedTagUsage.mockResolvedValue([usage(1, 1), usage(2, 2)]);
+    mockedTagUsage.mockImplementation(async (id: number) => {
+      if (id === 1) {
+        return usage(1, 1);
+      }
+      if (id === 2) {
+        return usage(2, 2);
+      }
+      return null;
+    });
 
     render(
       <WeeklyStatsPanel
@@ -182,7 +193,7 @@ describe("WeeklyStatsPanel", () => {
   });
 
   it("shows an error state and retries on demand", async () => {
-    mockedTagUsage.mockRejectedValue(new Error("db offline"));
+    mockedTags.mockRejectedValue(new Error("db offline"));
     render(
       <WeeklyStatsPanel
         week={WEEK}
@@ -194,7 +205,8 @@ describe("WeeklyStatsPanel", () => {
       await screen.findByText("Failed to load the week summary. Please try again.")
     ).toBeInTheDocument();
 
-    mockedTagUsage.mockResolvedValue([usage(1, 1)]);
+    mockedTags.mockResolvedValue([makeTag({ id: 1 })]);
+    mockedTagUsage.mockResolvedValue(null);
     const user = userEvent.setup();
     await user.click(screen.getByText("Try again"));
 

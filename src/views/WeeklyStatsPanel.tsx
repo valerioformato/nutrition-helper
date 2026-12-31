@@ -4,7 +4,7 @@ import {
   getAllTemplates,
   getWeeklyTagUsage,
 } from "../lib/api";
-import { Tag, WeeklyTagUsage } from "../lib/types";
+import { Tag } from "../lib/types";
 import { formatISOWeekNumber } from "../lib/utils";
 import type { EntryWithDetails } from "./WeeklyView";
 
@@ -59,7 +59,11 @@ const STATUS_CLASS: Record<"under" | "at" | "over", string> = {
  */
 export function WeeklyStatsPanel({ week, entries }: WeeklyStatsPanelProps) {
   const [tags, setTags] = useState<Tag[]>([]);
-  const [tagUsage, setTagUsage] = useState<WeeklyTagUsage[]>([]);
+  // tag_id -> usage count for the displayed week (tags without entries are
+  // absent from the map).
+  const [usageByTag, setUsageByTag] = useState<Map<number, number>>(
+    new Map()
+  );
   const [templateLimits, setTemplateLimits] = useState<
     Map<number, { name: string; limit: number }>
   >(new Map());
@@ -75,16 +79,32 @@ export function WeeklyStatsPanel({ week, entries }: WeeklyStatsPanelProps) {
     setLoading(true);
     setError(null);
     try {
-      const [allTags, allTemplates, usage] = await Promise.all([
+      const [allTags, allTemplates] = await Promise.all([
         getAllTags(),
         getAllTemplates(),
-        getWeeklyTagUsage(week),
       ]);
       if (loadId !== loadIdRef.current) {
         return; // superseded by a newer week — drop stale results
       }
+
+      // The backend reports tag usage per tag; fetch it for every tag in
+      // parallel (small N in practice). null => no entries that week.
+      const usageResults = await Promise.all(
+        allTags.map((t) => getWeeklyTagUsage(t.id, week))
+      );
+      if (loadId !== loadIdRef.current) {
+        return;
+      }
+
       setTags(allTags);
-      setTagUsage(usage);
+      const usageMap = new Map<number, number>();
+      usageResults.forEach((u, i) => {
+        if (u && u.usage_count > 0) {
+          usageMap.set(allTags[i].id, u.usage_count);
+        }
+      });
+      setUsageByTag(usageMap);
+
       const limits = new Map<number, { name: string; limit: number }>();
       for (const t of allTemplates) {
         if (t.weekly_limit !== null) {
@@ -122,11 +142,6 @@ export function WeeklyStatsPanel({ week, entries }: WeeklyStatsPanelProps) {
     templateUsage.set(tid, (templateUsage.get(tid) ?? 0) + 1);
   }
 
-  const usageByTag = new Map<number, number>();
-  for (const u of tagUsage) {
-    usageByTag.set(u.tag_id, u.usage_count);
-  }
-
   const tagRows: TagRow[] = tags
     .filter((t) => t.weekly_suggestion !== null)
     .map((t) => {
@@ -161,7 +176,9 @@ export function WeeklyStatsPanel({ week, entries }: WeeklyStatsPanelProps) {
   }
   templateRows.sort((a, b) => b.usage / b.limit - a.usage / a.limit);
 
-  const tagsUsed = tagUsage.filter((u) => u.usage_count > 0).length;
+  // Tags with at least one entry this week (only positive counts are in the
+  // map, so its size IS the variety count).
+  const tagsUsed = usageByTag.size;
 
   // ---- render ------------------------------------------------------------
 

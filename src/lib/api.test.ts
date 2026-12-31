@@ -344,4 +344,31 @@ describe("Entry API", () => {
     });
     expect(result).toEqual(mockUsage);
   });
+
+  it("should get weekly tag usage for a tag", async () => {
+    const mockUsage = {
+      tag_id: 3,
+      tag_name: "pesce",
+      week: "2024-W03",
+      usage_count: 1,
+    };
+
+    vi.mocked(invoke).mockResolvedValue(mockUsage);
+
+    const result = await api.getWeeklyTagUsage(3, "2024-W03");
+
+    expect(invoke).toHaveBeenCalledWith("get_weekly_tag_usage", {
+      tagId: 3,
+      week: "2024-W03",
+    });
+    expect(result).toEqual(mockUsage);
+  });
+
+  it("should pass through null when a tag has no usage that week", async () => {
+    vi.mocked(invoke).mockResolvedValue(null);
+
+    const result = await api.getWeeklyTagUsage(3, "2024-W03");
+
+    expect(result).toBeNull();
+  });
 });

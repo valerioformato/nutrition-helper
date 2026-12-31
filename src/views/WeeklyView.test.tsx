@@ -115,7 +115,7 @@ beforeEach(() => {
   mockedAllTags.mockResolvedValue([]);
   mockedAllTemplates.mockResolvedValue([]);
   mockedRecentEntries.mockResolvedValue([]);
-  mockedTagUsage.mockResolvedValue([]);
+  mockedTagUsage.mockResolvedValue(null);
   mockedWeeklyUsage.mockResolvedValue(null);
 });
 
