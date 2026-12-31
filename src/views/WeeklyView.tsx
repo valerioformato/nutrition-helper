@@ -131,6 +131,12 @@ export function WeeklyView() {
   }, [week]);
 
   useEffect(() => {
+    // A new week must not inherit the previous week's entries: clear them
+    // before loading so neither the grid nor the copy control can pair the
+    // new week with stale entries (write-safety). Manual reloads (toggle,
+    // wizard onSuccess) call loadEntries directly and don't re-run this
+    // effect, so they keep their in-place refresh without a flash.
+    setEntriesBySlot(new Map());
     loadEntries();
   }, [loadEntries]);
 
@@ -218,11 +224,13 @@ export function WeeklyView() {
             </button>
           </div>
 
-          {/* Copy this week into the next week (Phase 6, PR C) */}
+          {/* Copy this week into the next week (Phase 6, PR C). Gated on
+              loading/error: the write path must never act on entries that
+              don't belong to the displayed week. */}
           <div className="mt-3 flex justify-end">
             <CopyWeekControl
               week={week}
-              entries={weekEntries}
+              entries={loading || error ? [] : weekEntries}
               onCopied={setWeek}
             />
           </div>

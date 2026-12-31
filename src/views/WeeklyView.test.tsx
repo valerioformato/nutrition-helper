@@ -208,6 +208,28 @@ describe("WeeklyView", () => {
     expect(await screen.findByText(formatISOWeekNumber(current))).toBeInTheDocument();
   });
 
+  it("disables the copy control while the new week is loading", async () => {
+    mockWeekWithEntry();
+    render(<WeeklyView />);
+    const user = userEvent.setup();
+
+    // The first week has one meal, so the copy control is enabled.
+    await screen.findByText(/frittata/);
+    const copyButton = screen.getByText("📋 Copy to next week");
+    await waitFor(() => expect(copyButton).toBeEnabled());
+
+    // Navigate, keeping the new week's fetch pending: until it resolves, the
+    // previous week's entries must not be copyable (write-safety), and the
+    // stale entries must not linger in the grid under the new week's header.
+    mockedRange.mockReturnValue(new Promise(() => {}));
+    await user.click(screen.getByLabelText("Next week"));
+
+    await waitFor(() => {
+      expect(screen.getByText("📋 Copy to next week")).toBeDisabled();
+    });
+    expect(screen.queryByText(/frittata/)).not.toBeInTheDocument();
+  });
+
   it("shows an error state and retries on demand", async () => {
     mockedRange.mockRejectedValue(new Error("db offline"));
     render(<WeeklyView />);
