@@ -514,12 +514,15 @@ export async function getWeeklyUsage(
 }
 
 /**
- * Get weekly usage statistics for all tags
+ * Get weekly usage statistics for a specific tag.
+ * Returns null when the tag has no entries in that week.
  */
 export async function getWeeklyTagUsage(
+  tagId: number,
   week: string
-): Promise<WeeklyTagUsage[]> {
-  const result = await invoke<WeeklyTagUsage[]>("get_weekly_tag_usage", {
+): Promise<WeeklyTagUsage | null> {
+  const result = await invoke<WeeklyTagUsage | null>("get_weekly_tag_usage", {
+    tagId,
     week,
   });
   if (isApiError(result)) {

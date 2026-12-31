@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MealDetailEditor } from "../components/meals/MealDetailEditor";
 import { MealWizardModal } from "../components/meals/MealWizardModal";
 import {
@@ -17,9 +17,10 @@ import {
   shiftISOWeek,
   toDateString,
 } from "../lib/utils";
+import { WeeklyStatsPanel } from "./WeeklyStatsPanel";
 
 /** Entry with full meal details (same shape DailyView uses). */
-interface EntryWithDetails {
+export interface EntryWithDetails {
   entry: MealEntry;
   option: MealOption;
   template: MealTemplate;
@@ -132,6 +133,12 @@ export function WeeklyView() {
     loadEntries();
   }, [loadEntries]);
 
+  // Flat list of the week's entries for the stats panel.
+  const weekEntries = useMemo(
+    () => Array.from(entriesBySlot.values()).flat(),
+    [entriesBySlot]
+  );
+
   const todayString = toDateString(new Date());
 
   return (
@@ -229,7 +236,8 @@ export function WeeklyView() {
         )}
 
         {!loading && !error && (
-          <div className="bg-white rounded-lg shadow-md overflow-x-auto">
+          <>
+            <div className="bg-white rounded-lg shadow-md overflow-x-auto">
             <div
               className="grid min-w-[900px]"
               style={{
@@ -317,7 +325,10 @@ export function WeeklyView() {
                 </Fragment>
               ))}
             </div>
-          </div>
+            </div>
+
+            <WeeklyStatsPanel week={week} entries={weekEntries} />
+          </>
         )}
       </div>
 
