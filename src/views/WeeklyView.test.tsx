@@ -13,6 +13,7 @@ import {
   getRecentEntries,
   getTemplateById,
   getWeeklyUsage,
+  updateEntry,
 } from "../lib/api";
 import {
   LocationType,
@@ -40,6 +41,7 @@ vi.mock("../lib/api", () => ({
   getRecentEntries: vi.fn(),
   getWeeklyUsage: vi.fn(),
   createEntry: vi.fn(),
+  updateEntry: vi.fn(),
 }));
 
 const mockedRange = vi.mocked(getEntriesByDateRange);
@@ -51,6 +53,7 @@ const mockedAllTemplates = vi.mocked(getAllTemplates);
 const mockedOptionsWithTags = vi.mocked(getOptionsByTemplateWithTags);
 const mockedRecentEntries = vi.mocked(getRecentEntries);
 const mockedWeeklyUsage = vi.mocked(getWeeklyUsage);
+const mockedUpdateEntry = vi.mocked(updateEntry);
 
 const TIMESTAMP = "2026-12-28T08:00:00Z";
 
@@ -206,6 +209,79 @@ describe("WeeklyView", () => {
     const goBack = screen.getByText("Go to this week");
     await user.click(goBack);
     expect(await screen.findByText(formatISOWeekNumber(current))).toBeInTheDocument();
+  });
+
+  it("disables the copy control while the new week is loading", async () => {
+    mockWeekWithEntry();
+    render(<WeeklyView />);
+    const user = userEvent.setup();
+
+    // The first week has one meal, so the copy control is enabled.
+    await screen.findByText(/frittata/);
+    const copyButton = screen.getByText("📋 Copy to next week");
+    await waitFor(() => expect(copyButton).toBeEnabled());
+
+    // Navigate, keeping the new week's fetch pending: until it resolves, the
+    // previous week's entries must not be copyable (write-safety), and the
+    // stale entries must not linger in the grid under the new week's header.
+    mockedRange.mockReturnValue(new Promise(() => {}));
+    await user.click(screen.getByLabelText("Next week"));
+
+    await waitFor(() => {
+      expect(screen.getByText("📋 Copy to next week")).toBeDisabled();
+    });
+    expect(screen.queryByText(/frittata/)).not.toBeInTheDocument();
+  });
+
+  it("drops a late editor reload from a superseded week", async () => {
+    // Week A's range always resolves with the entry; any other range is
+    // empty — so a late reload of week A would resurrect "frittata".
+    const weekA = getCurrentWeek();
+    const aDates = getWeekDates(weekA);
+    mockedRange.mockImplementation(async (start: string) =>
+      start === toDateString(aDates[0]) ? [makeEntry()] : []
+    );
+    mockedOption.mockResolvedValue(makeOption());
+    mockedTemplate.mockResolvedValue(makeTemplate());
+
+    let resolveUpdate!: (entry: MealEntry) => void;
+    mockedUpdateEntry.mockReturnValue(
+      new Promise<MealEntry>((resolve) => {
+        resolveUpdate = resolve;
+      })
+    );
+
+    render(<WeeklyView />);
+    const user = userEvent.setup();
+
+    // Open week A's meal editor and leave the save pending.
+    await screen.findByText(/frittata/);
+    await user.click(screen.getByText(/frittata/));
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+
+    // Escape closes the editor; navigate to the next week before the save
+    // resolves.
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByLabelText("Next week"));
+
+    // Week B is shown, empty.
+    await waitFor(() => {
+      expect(screen.queryByText(/frittata/)).not.toBeInTheDocument();
+    });
+    const callsAfterNav = mockedRange.mock.calls.length;
+
+    // The late save resolves: the old week's onSuccess → loadEntries must
+    // not resurrect week A's entries under week B's header — it shouldn't
+    // even issue a fetch for the superseded week.
+    act(() => {
+      resolveUpdate(makeEntry());
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(mockedRange).toHaveBeenCalledTimes(callsAfterNav);
+    expect(screen.queryByText(/frittata/)).not.toBeInTheDocument();
   });
 
   it("shows an error state and retries on demand", async () => {

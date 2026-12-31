@@ -17,6 +17,7 @@ import {
   shiftISOWeek,
   toDateString,
 } from "../lib/utils";
+import { CopyWeekControl } from "./CopyWeekControl";
 import { WeeklyStatsPanel } from "./WeeklyStatsPanel";
 
 /** Entry with full meal details (same shape DailyView uses). */
@@ -64,9 +65,19 @@ export function WeeklyView() {
   // slower request overwrite the newer week's entries).
   const loadIdRef = useRef(0);
 
+  // The most recently rendered week. Callbacks captured by a superseded
+  // week's closure (e.g. the meal editor's onSuccess firing after the user
+  // navigated away) hold the old `week` — and a late call takes a FRESH
+  // loadId, so loadIdRef can't catch it. Cross-check against this ref.
+  const weekRef = useRef(week);
+  weekRef.current = week;
+
   const weekDates = getWeekDates(week);
 
   const loadEntries = useCallback(async () => {
+    if (week !== weekRef.current) {
+      return; // superseded week's callback — the current week's load owns state
+    }
     const loadId = ++loadIdRef.current;
     setLoading(true);
     setError(null);
@@ -130,6 +141,12 @@ export function WeeklyView() {
   }, [week]);
 
   useEffect(() => {
+    // A new week must not inherit the previous week's entries: clear them
+    // before loading so neither the grid nor the copy control can pair the
+    // new week with stale entries (write-safety). Manual reloads (toggle,
+    // wizard onSuccess) call loadEntries directly and don't re-run this
+    // effect, so they keep their in-place refresh without a flash.
+    setEntriesBySlot(new Map());
     loadEntries();
   }, [loadEntries]);
 
@@ -215,6 +232,17 @@ export function WeeklyView() {
                 />
               </svg>
             </button>
+          </div>
+
+          {/* Copy this week into the next week (Phase 6, PR C). Gated on
+              loading/error: the write path must never act on entries that
+              don't belong to the displayed week. */}
+          <div className="mt-3 flex justify-end">
+            <CopyWeekControl
+              week={week}
+              entries={loading || error ? [] : weekEntries}
+              onCopied={setWeek}
+            />
           </div>
         </div>
 
