@@ -147,6 +147,21 @@ describe("buildEntriesCsv", () => {
     expect(lines[4]).toBe("");
   });
 
+  it("computes weekdays in UTC, preserving years 00-99", () => {
+    // Pacific/Apia skipped 2011-12-30 entirely; local-midnight date
+    // construction can shift the weekday. Years 00-99 must not be
+    // remapped to 1900-1999 (the numeric Date constructor does that).
+    const data = makeData([
+      { ...entry, id: 1, date: "0099-01-02" },
+      { ...entry, id: 2, date: "0050-06-15" },
+    ]);
+
+    const csv = buildEntriesCsv(data);
+
+    expect(csv).toContain("0099-01-02,Fri,");
+    expect(csv).toContain("0050-06-15,Wed,");
+  });
+
   it("quotes fields containing commas, quotes, or newlines", () => {
     const data = makeData([
       { ...entry, notes: 'He said "yes", today\nreally' },

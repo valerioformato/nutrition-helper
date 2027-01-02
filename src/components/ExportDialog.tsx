@@ -69,7 +69,12 @@ export function ExportDialog({ isOpen, onClose }: ExportDialogProps) {
 
   const downloadCsv = () => {
     if (!data) return;
-    const blob = new Blob([buildEntriesCsv(data)], { type: "text/csv" });
+    // Excel's file-open path detects UTF-8 only via a BOM (the MIME
+    // charset alone does not fix saved-file detection) — without it,
+    // accented characters decode as system-codepage mojibake.
+    const blob = new Blob(["\uFEFF" + buildEntriesCsv(data)], {
+      type: "text/csv;charset=utf-8",
+    });
     downloadBlob(blob, exportFilename("entries", "csv"));
   };
 

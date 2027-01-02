@@ -112,7 +112,17 @@ describe("ExportDialog", () => {
     expect(mockedBuildCsv).toHaveBeenCalledWith(exportData);
     const [blob, filename] = mockedDownload.mock.calls[0];
     expect(filename).toBe("file-entries.csv");
-    expect(await readBlob(blob)).toBe("csv-body");
+    // BOM first: Excel needs it to detect UTF-8 on file-open. jsdom's
+    // text decode strips the BOM, so verify the raw bytes instead.
+    const buf = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result as ArrayBuffer);
+      fr.onerror = () => reject(fr.error);
+      fr.readAsArrayBuffer(blob);
+    });
+    const bytes = new Uint8Array(buf);
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder().decode(bytes.slice(3))).toBe("csv-body");
   });
 
   it("shows an error with a retry that recovers", async () => {

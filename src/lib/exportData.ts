@@ -97,9 +97,17 @@ function csvText(value: string): string {
 }
 
 function dayName(dateStr: string): string {
-  // dateStr is YYYY-MM-DD; parse as local date parts (no timezone drift).
   const [y, m, d] = dateStr.split("-").map(Number);
-  return DAY_NAMES[new Date(y, m - 1, d).getDay()];
+  // Compute at UTC midnight: a calendar date's weekday is timezone-
+  // independent, while local-midnight construction can shift the date in
+  // zones with unusual offsets or DST transitions (e.g. Pacific/Apia's
+  // skipped 2011-12-30). setUTCFullYear is used instead of the numeric
+  // Date constructor, which maps years 00-99 to 1900-1999.
+  const dt = new Date(0);
+  dt.setUTCFullYear(y);
+  dt.setUTCMonth(m - 1);
+  dt.setUTCDate(d);
+  return DAY_NAMES[dt.getUTCDay()];
 }
 
 /**
