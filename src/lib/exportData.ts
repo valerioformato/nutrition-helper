@@ -31,11 +31,13 @@ export async function collectExportData(): Promise<ExportData> {
     getAllEntries(),
   ]);
 
-  // Option→tag map: one call per template (templates are few; this avoids
-  // an N+1 over every option).
+  // Option→tag map: one call per template, fetched in parallel (this
+  // avoids an N+1 over every option; templates are few).
+  const perTemplate = await Promise.all(
+    templates.map((template) => getOptionsByTemplateWithTags(template.id))
+  );
   const option_tags: { option_id: number; tag_ids: number[] }[] = [];
-  for (const template of templates) {
-    const withTags = await getOptionsByTemplateWithTags(template.id);
+  for (const withTags of perTemplate) {
     for (const option of withTags) {
       option_tags.push({ option_id: option.id, tag_ids: option.tags });
     }
