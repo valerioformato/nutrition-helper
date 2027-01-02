@@ -74,6 +74,17 @@ pub async fn get_entries_by_date_range_inner(
         .map_err(Into::into)
 }
 
+/// Get every meal entry (for the full data export — no date bounds)
+#[tauri::command]
+pub async fn get_all_entries(pool: State<'_, SqlitePool>) -> ApiResult<Vec<MealEntry>> {
+    get_all_entries_inner(pool.inner()).await
+}
+
+/// Non-Tauri version of `get_all_entries` (for the web harness and tests).
+pub async fn get_all_entries_inner(pool: &SqlitePool) -> ApiResult<Vec<MealEntry>> {
+    MealEntryRepository::get_all(pool).await.map_err(Into::into)
+}
+
 /// Get a specific meal entry by date and slot
 #[tauri::command]
 pub async fn get_entry_by_date_and_slot(
