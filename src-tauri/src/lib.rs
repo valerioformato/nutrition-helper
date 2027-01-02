@@ -92,6 +92,7 @@ pub fn run() {
             commands::get_entry_by_id,
             commands::get_entries_by_date,
             commands::get_entries_by_date_range,
+            commands::get_all_entries,
             commands::get_entry_by_date_and_slot,
             commands::get_entries_by_completed,
             commands::get_entries_by_meal_option,

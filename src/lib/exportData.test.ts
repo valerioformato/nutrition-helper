@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getAllEntries,
   getAllOptions,
   getAllTags,
   getAllTemplates,
-  getEntriesByDateRange,
   getOptionsByTemplateWithTags,
 } from "./api";
 import {
@@ -28,14 +28,14 @@ vi.mock("./api", () => ({
   getAllTags: vi.fn(),
   getAllTemplates: vi.fn(),
   getAllOptions: vi.fn(),
-  getEntriesByDateRange: vi.fn(),
+  getAllEntries: vi.fn(),
   getOptionsByTemplateWithTags: vi.fn(),
 }));
 
 const mockedTags = vi.mocked(getAllTags);
 const mockedTemplates = vi.mocked(getAllTemplates);
 const mockedOptions = vi.mocked(getAllOptions);
-const mockedRange = vi.mocked(getEntriesByDateRange);
+const mockedAllEntries = vi.mocked(getAllEntries);
 const mockedWithTags = vi.mocked(getOptionsByTemplateWithTags);
 
 const TS = "2026-12-31T08:00:00Z";
@@ -101,7 +101,7 @@ beforeEach(() => {
   mockedTags.mockResolvedValue([tag]);
   mockedTemplates.mockResolvedValue([template]);
   mockedOptions.mockResolvedValue([option]);
-  mockedRange.mockResolvedValue([entry]);
+  mockedAllEntries.mockResolvedValue([entry]);
   mockedWithTags.mockResolvedValue([{ ...option, tags: [5] }]);
 });
 
@@ -116,8 +116,8 @@ describe("collectExportData", () => {
     expect(data.options).toEqual([option]);
     expect(data.option_tags).toEqual([{ option_id: 7, tag_ids: [5] }]);
     expect(data.entries).toEqual([entry]);
-    // Full history: the range query spans every plausible date.
-    expect(mockedRange).toHaveBeenCalledWith("2000-01-01", "2100-12-31");
+    // Full history without date bounds: every stored record, no range filter.
+    expect(mockedAllEntries).toHaveBeenCalledOnce();
     // Option→tag links are fetched per template, not per option.
     expect(mockedWithTags).toHaveBeenCalledTimes(1);
     expect(mockedWithTags).toHaveBeenCalledWith(3);
@@ -155,6 +155,35 @@ describe("buildEntriesCsv", () => {
     const csv = buildEntriesCsv(data);
 
     expect(csv).toContain('"He said ""yes"", today\nreally"');
+  });
+
+  it("neutralizes formula-leading values in text fields, leaves numbers alone", () => {
+    // Spreadsheet formula injection: =, +, -, @ leading values are
+    // neutralized with an apostrophe; numeric/boolean fields are untouched.
+    const evilOption: MealOption = {
+      ...option,
+      id: 8,
+      name: '=HYPERLINK("http://evil")',
+    };
+    const data: ExportData = {
+      ...makeData([]),
+      options: [option, evilOption],
+      entries: [
+        { ...entry, id: 1, notes: "=1+1" },
+        { ...entry, id: 2, meal_option_id: 8, notes: "+cmd" },
+        { ...entry, id: 3, notes: "@SUM(A1:A9)" },
+      ],
+    };
+
+    const csv = buildEntriesCsv(data);
+
+    expect(csv).toContain("'=1+1");
+    expect(csv).toContain("'+cmd");
+    expect(csv).toContain("'@SUM(A1:A9)");
+    expect(csv).toContain("'=HYPERLINK");
+    // Numeric/boolean fields never get an apostrophe prefix:
+    expect(csv).toMatch(/,1,true,/);
+    expect(csv).not.toMatch(/,'1,/);
   });
 
   it("renders empty notes and unknown option references safely", () => {

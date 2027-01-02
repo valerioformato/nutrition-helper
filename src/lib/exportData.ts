@@ -1,8 +1,8 @@
 import {
+  getAllEntries,
   getAllOptions,
   getAllTags,
   getAllTemplates,
-  getEntriesByDateRange,
   getOptionsByTemplateWithTags,
 } from "./api";
 import { MealEntry, MealOption, MealTemplate, SlotType, Tag } from "./types";
@@ -21,17 +21,14 @@ export interface ExportData {
   entries: MealEntry[];
 }
 
-// Wide bounds: personal-use data, and this keeps the export complete
-// without a dedicated get_all_entries command.
-const FULL_RANGE_START = "2000-01-01";
-const FULL_RANGE_END = "2100-12-31";
-
 export async function collectExportData(): Promise<ExportData> {
+  // No date bounds: a full export must not assume a range that could
+  // silently omit stored records (get_all_entries returns everything).
   const [tags, templates, options, entries] = await Promise.all([
     getAllTags(),
     getAllTemplates(),
     getAllOptions(),
-    getEntriesByDateRange(FULL_RANGE_START, FULL_RANGE_END),
+    getAllEntries(),
   ]);
 
   // Option→tag map: one call per template (templates are few; this avoids
@@ -86,6 +83,19 @@ function csvField(value: string | number | boolean): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+// Spreadsheet formula injection: Excel/Sheets interpret values starting
+// with =, +, -, @ (or tab/CR) as formulas — RFC 4180 quoting does NOT
+// prevent it. Neutralize user-controlled text with a leading apostrophe
+// (OWASP recommendation). Numeric/boolean fields never carry meaning here.
+const FORMULA_LEADING = ["=", "+", "-", "@", "\t", "\r"];
+
+function csvText(value: string): string {
+  const s = FORMULA_LEADING.some((prefix) => value.startsWith(prefix))
+    ? `'${value}`
+    : value;
+  return csvField(s);
+}
+
 function dayName(dateStr: string): string {
   // dateStr is YYYY-MM-DD; parse as local date parts (no timezone drift).
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -117,19 +127,19 @@ export function buildEntriesCsv(data: ExportData): string {
     const templateId = optionTemplate.get(entry.meal_option_id);
     lines.push(
       [
-        csvField(entry.date),
-        csvField(dayName(entry.date)),
-        csvField(entry.slot_type),
-        csvField(entry.location),
-        csvField(
+        csvText(entry.date),
+        csvText(dayName(entry.date)),
+        csvText(entry.slot_type),
+        csvText(entry.location),
+        csvText(
           templateId !== undefined
             ? templateNames.get(templateId) ?? ""
             : ""
         ),
-        csvField(optionNames.get(entry.meal_option_id) ?? ""),
+        csvText(optionNames.get(entry.meal_option_id) ?? ""),
         csvField(entry.servings),
         csvField(entry.completed),
-        csvField(entry.notes ?? ""),
+        csvText(entry.notes ?? ""),
       ].join(",")
     );
   }

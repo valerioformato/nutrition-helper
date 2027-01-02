@@ -25,11 +25,16 @@ export function ExportDialog({ isOpen, onClose }: ExportDialogProps) {
   const [phase, setPhase] = useState<Phase>("collecting");
   const [data, setData] = useState<ExportData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Retries route through the collection effect (as a dependency) so they
+  // share its cancellation: a retry still in flight when the dialog closes
+  // must not overwrite a freshly reopened collection.
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (!isOpen) {
       setData(null);
       setError(null);
+      setRetryCount(0);
       return;
     }
     let cancelled = false;
@@ -50,22 +55,9 @@ export function ExportDialog({ isOpen, onClose }: ExportDialogProps) {
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, retryCount]);
 
-  const retry = () => {
-    setPhase("collecting");
-    setError(null);
-    collectExportData()
-      .then((collected) => {
-        setData(collected);
-        setPhase("ready");
-      })
-      .catch((err) => {
-        console.error("Export failed:", err);
-        setError("Could not collect data for export. Please try again.");
-        setPhase("error");
-      });
-  };
+  const retry = () => setRetryCount((count) => count + 1);
 
   const downloadJson = () => {
     if (!data) return;

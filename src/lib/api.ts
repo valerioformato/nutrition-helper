@@ -440,6 +440,19 @@ export async function getEntriesByDateRange(
 }
 
 /**
+ * Get every meal entry (oldest first, slot-ordered within a day).
+ * No date bounds — used by the full data export, which must not
+ * silently drop records outside an assumed range.
+ */
+export async function getAllEntries(): Promise<MealEntry[]> {
+  const result = await invoke<MealEntry[]>("get_all_entries");
+  if (isApiError(result)) {
+    throw new Error(result.message);
+  }
+  return result;
+}
+
+/**
  * Get entry for a specific date and slot
  */
 export async function getEntryByDateAndSlot(

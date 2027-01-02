@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -134,5 +134,47 @@ describe("ExportDialog", () => {
       ).toBeInTheDocument()
     );
     expect(mockedCollect).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not let a pending retry overwrite a freshly reopened collection", async () => {
+    const user = userEvent.setup();
+    // Collect #1 fails; the retry (#2) stays pending; reopening collects
+    // (#3) successfully; then the late retry must not clobber #3's data.
+    let resolveSecond!: (value: ExportData) => void;
+    mockedCollect
+      .mockImplementationOnce(() => Promise.reject(new Error("db down")))
+      .mockImplementationOnce(
+        () =>
+          new Promise<ExportData>((resolve) => {
+            resolveSecond = resolve;
+          })
+      )
+      .mockImplementationOnce(() => Promise.resolve(exportData));
+
+    const { rerender } = render(<ExportDialog isOpen onClose={() => {}} />);
+    await screen.findByText(
+      "Could not collect data for export. Please try again."
+    );
+
+    // Retry stays in flight…
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(mockedCollect).toHaveBeenCalledTimes(2));
+
+    // …the user closes the dialog and reopens it; the fresh collect wins.
+    rerender(<ExportDialog isOpen={false} onClose={() => {}} />);
+    rerender(<ExportDialog isOpen onClose={() => {}} />);
+    await screen.findByRole("button", { name: /Download JSON/ });
+
+    // The late retry resolution must not clobber the fresh data.
+    act(() => {
+      resolveSecond({ ...exportData, entries: [exportData.entries[0]] });
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(
+      screen.getByTestId("export-dialog-body").textContent
+    ).toContain("2 meal entries");
   });
 });

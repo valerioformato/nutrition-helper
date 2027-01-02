@@ -258,6 +258,10 @@ async fn dispatch(pool: &SqlitePool, cmd: &str, body: Value) -> Value {
                 a.end_date
             )
         ),
+        "get_all_entries" => match get_all_entries_inner(pool).await {
+            Ok(v) => serde_json::to_value(v).unwrap(),
+            Err(e) => serde_json::to_value(e).unwrap(),
+        },
         "get_entry_by_date_and_slot" => call!(
             body,
             GetEntryByDateAndSlotArgs,

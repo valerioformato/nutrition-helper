@@ -140,6 +140,27 @@ impl MealEntryRepository {
         rows.iter().map(Self::row_to_entry).collect()
     }
 
+    /// Get every meal entry (oldest first, slot-ordered within a day).
+    /// Used by the full data export, which must not assume date bounds.
+    pub async fn get_all(pool: &SqlitePool) -> Result<Vec<MealEntry>> {
+        let rows = sqlx::query(
+            "SELECT id, meal_option_id, date, slot_type, location, servings, notes, completed,
+                    created_at, updated_at
+             FROM meal_entries 
+             ORDER BY date, CASE slot_type
+                 WHEN 'breakfast' THEN 1
+                 WHEN 'morning_snack' THEN 2
+                 WHEN 'lunch' THEN 3
+                 WHEN 'afternoon_snack' THEN 4
+                 WHEN 'dinner' THEN 5
+             END",
+        )
+        .fetch_all(pool)
+        .await?;
+
+        rows.iter().map(Self::row_to_entry).collect()
+    }
+
     /// Get entries by date and slot type
     pub async fn get_by_date_and_slot(
         pool: &SqlitePool,
@@ -492,6 +513,40 @@ mod tests {
             entries[2].date,
             NaiveDate::from_ymd_opt(2024, 11, 4).unwrap()
         );
+    }
+
+    #[tokio::test]
+    async fn test_get_all_returns_every_entry_outside_any_date_bound() {
+        let (pool, _temp_dir) = setup_test_db().await;
+        let option_id = create_test_option(&pool).await;
+
+        // Dates far outside any conventional export range: a full export
+        // must not silently drop records by assuming bounds.
+        let dates = [
+            NaiveDate::from_ymd_opt(1999, 1, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2024, 11, 3).unwrap(),
+            NaiveDate::from_ymd_opt(2099, 12, 31).unwrap(),
+        ];
+        for date in dates {
+            let entry = CreateMealEntry {
+                meal_option_id: option_id,
+                date,
+                slot_type: SlotType::Lunch,
+                location: LocationType::Home,
+                servings: None,
+                notes: None,
+                completed: None,
+            };
+            MealEntryRepository::create(&pool, entry).await.unwrap();
+        }
+
+        let all = MealEntryRepository::get_all(&pool).await.unwrap();
+
+        assert_eq!(all.len(), 3);
+        // Ordered oldest first.
+        assert_eq!(all[0].date, dates[0]);
+        assert_eq!(all[1].date, dates[1]);
+        assert_eq!(all[2].date, dates[2]);
     }
 
     #[tokio::test]
